@@ -511,6 +511,25 @@ private:
     Functional functional;
 };
 
+/* ************* Class MaskedSetExternalScalarFunctional2D ******************* */
+
+template <typename T, template <typename U> class Descriptor>
+class MaskedSetExternalScalarFunctional2D :
+    public BoxProcessingFunctional2D_LS<T, Descriptor, int> {
+public:
+    MaskedSetExternalScalarFunctional2D(int flag_, int whichScalar_, T externalScalar_);
+    virtual void process(
+        Box2D domain, BlockLattice2D<T, Descriptor> &lattice, ScalarField2D<int> &mask);
+    virtual BlockDomain::DomainT appliesTo() const;
+    virtual void getTypeOfModification(std::vector<modif::ModifT> &modified) const;
+    virtual MaskedSetExternalScalarFunctional2D<T, Descriptor> *clone() const;
+
+private:
+    int flag;
+    int whichScalar;
+    T externalScalar;
+};
+
 /* ************* Class AddToExternalScalarFunctional2D ******************* */
 
 template <typename T, template <typename U> class Descriptor>
@@ -557,6 +576,25 @@ public:
     virtual SetExternalVectorFunctional2D<T, Descriptor> *clone() const;
 
 private:
+    int vectorStartsAt;
+    Array<T, Descriptor<T>::d> externalVector;
+};
+
+/* ************* Class MaskedSetExternalVectorFunctional2D ******************* */
+
+template <typename T, template <typename U> class Descriptor>
+class MaskedSetExternalVectorFunctional2D :
+    public BoxProcessingFunctional2D_LS<T, Descriptor, int> {
+public:
+    MaskedSetExternalVectorFunctional2D(
+        int flag_, int vectorStartsAt_, Array<T, Descriptor<T>::d> &externalVector_);
+    virtual void process(
+        Box2D domain, BlockLattice2D<T, Descriptor> &lattice, ScalarField2D<int> &mask);
+    virtual void getTypeOfModification(std::vector<modif::ModifT> &modified) const;
+    virtual MaskedSetExternalVectorFunctional2D<T, Descriptor> *clone() const;
+
+private:
+    int flag;
     int vectorStartsAt;
     Array<T, Descriptor<T>::d> externalVector;
 };

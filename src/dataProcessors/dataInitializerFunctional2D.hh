@@ -1271,6 +1271,53 @@ SetExternalScalarFromScalarFieldFunctional2D<T, Descriptor>
     return new SetExternalScalarFromScalarFieldFunctional2D<T, Descriptor>(*this);
 }
 
+/* ************* Class MaskedSetExternalScalarFunctional2D ******************* */
+
+template <typename T, template <typename U> class Descriptor>
+MaskedSetExternalScalarFunctional2D<T, Descriptor>::MaskedSetExternalScalarFunctional2D(
+    int flag_, int whichScalar_, T externalScalar_) :
+    flag(flag_), whichScalar(whichScalar_), externalScalar(externalScalar_)
+{
+    PLB_ASSERT(whichScalar < Descriptor<T>::ExternalField::numScalars);
+}
+
+template <typename T, template <typename U> class Descriptor>
+void MaskedSetExternalScalarFunctional2D<T, Descriptor>::process(
+    Box2D domain, BlockLattice2D<T, Descriptor> &lattice, ScalarField2D<int> &mask)
+{
+    Dot2D offset = computeRelativeDisplacement(lattice, mask);
+    for (plint iX = domain.x0; iX <= domain.x1; ++iX) {
+        plint oX = iX + offset.x;
+        for (plint iY = domain.y0; iY <= domain.y1; ++iY) {
+            plint oY = iY + offset.y;
+            if (mask.get(oX, oY) == flag) {
+                *lattice.get(iX, iY).getExternal(whichScalar) = externalScalar;
+            }
+        }
+    }
+}
+
+template <typename T, template <typename U> class Descriptor>
+BlockDomain::DomainT MaskedSetExternalScalarFunctional2D<T, Descriptor>::appliesTo() const
+{
+    return BlockDomain::bulk;
+}
+
+template <typename T, template <typename U> class Descriptor>
+void MaskedSetExternalScalarFunctional2D<T, Descriptor>::getTypeOfModification(
+    std::vector<modif::ModifT> &modified) const
+{
+    modified[0] = modif::staticVariables;  // Lattice
+    modified[1] = modif::nothing;          // Mask
+}
+
+template <typename T, template <typename U> class Descriptor>
+MaskedSetExternalScalarFunctional2D<T, Descriptor>
+    *MaskedSetExternalScalarFunctional2D<T, Descriptor>::clone() const
+{
+    return new MaskedSetExternalScalarFunctional2D<T, Descriptor>(*this);
+}
+
 /* ************* Class SetExternalVectorFunctional2D ******************* */
 
 template <typename T, template <typename U> class Descriptor>
@@ -1313,6 +1360,47 @@ SetExternalVectorFunctional2D<T, Descriptor> *SetExternalVectorFunctional2D<T, D
     const
 {
     return new SetExternalVectorFunctional2D<T, Descriptor>(*this);
+}
+
+/* ************* Class MaskedSetExternalVectorFunctional2D ******************* */
+
+template <typename T, template <typename U> class Descriptor>
+MaskedSetExternalVectorFunctional2D<T, Descriptor>::MaskedSetExternalVectorFunctional2D(
+    int flag_, int vectorStartsAt_, Array<T, Descriptor<T>::d> &externalVector_) :
+    flag(flag_), vectorStartsAt(vectorStartsAt_), externalVector(externalVector_)
+{
+    PLB_ASSERT(vectorStartsAt + Descriptor<T>::d <= Descriptor<T>::ExternalField::numScalars);
+}
+
+template <typename T, template <typename U> class Descriptor>
+void MaskedSetExternalVectorFunctional2D<T, Descriptor>::process(
+    Box2D domain, BlockLattice2D<T, Descriptor> &lattice, ScalarField2D<int> &mask)
+{
+    Dot2D offset = computeRelativeDisplacement(lattice, mask);
+    for (plint iX = domain.x0; iX <= domain.x1; ++iX) {
+        plint oX = iX + offset.x;
+        for (plint iY = domain.y0; iY <= domain.y1; ++iY) {
+            plint oY = iY + offset.y;
+            if (mask.get(oX, oY) == flag) {
+                externalVector.to_cArray(lattice.get(iX, iY).getExternal(vectorStartsAt));
+            }
+        }
+    }
+}
+
+template <typename T, template <typename U> class Descriptor>
+void MaskedSetExternalVectorFunctional2D<T, Descriptor>::getTypeOfModification(
+    std::vector<modif::ModifT> &modified) const
+{
+    modified[0] = modif::staticVariables;  // Lattice.
+    modified[1] = modif::nothing;          // Mask.
+}
+
+template <typename T, template <typename U> class Descriptor>
+MaskedSetExternalVectorFunctional2D<T, Descriptor>
+    *MaskedSetExternalVectorFunctional2D<T, Descriptor>::clone() const
+{
+    return new MaskedSetExternalVectorFunctional2D<T, Descriptor>(*this);
 }
 
 /* ************* Class SetCustomExternalVectorFunctional2D ******************* */
