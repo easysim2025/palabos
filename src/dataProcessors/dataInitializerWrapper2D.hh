@@ -226,6 +226,16 @@ void setExternalScalar(
 }
 
 template <typename T, template <class U> class Descriptor>
+void setExternalScalar(
+    BlockLattice2D<T, Descriptor> &lattice, ScalarField2D<int> &mask, int flag, Box2D domain,
+    int whichScalar, T externalScalar)
+{
+    applyProcessingFunctional(
+        new MaskedSetExternalScalarFunctional2D<T, Descriptor>(flag, whichScalar, externalScalar),
+        domain, lattice, mask);
+}
+
+template <typename T, template <class U> class Descriptor>
 void setExternalVector(
     BlockLattice2D<T, Descriptor> &lattice, Box2D domain, int vectorStartsAt,
     Array<T, Descriptor<T>::d> externalVector)
@@ -443,6 +453,16 @@ void setExternalScalar(
         lattice, field);
 }
 
+template <typename T, template <class U> class Descriptor>
+void setExternalScalar(
+    MultiBlockLattice2D<T, Descriptor> &lattice, MultiScalarField2D<int> &mask, int flag,
+    Box2D domain, int whichScalar, T externalScalar)
+{
+    applyProcessingFunctional(
+        new MaskedSetExternalScalarFunctional2D<T, Descriptor>(flag, whichScalar, externalScalar),
+        domain, lattice, mask);
+}
+
 template <typename T, template <class U> class Descriptor, class Functional>
 void setGenericExternalScalar(
     MultiBlockLattice2D<T, Descriptor> &lattice, Box2D domain, int whichScalar,
@@ -462,6 +482,17 @@ void setExternalVector(
     applyProcessingFunctional(
         new SetExternalVectorFunctional2D<T, Descriptor>(vectorStartsAt, externalVector), domain,
         lattice);
+}
+
+template <typename T, template <class U> class Descriptor>
+void setExternalVector(
+    MultiBlockLattice2D<T, Descriptor> &lattice, MultiScalarField2D<int> &mask, int flag,
+    Box2D domain, int vectorStartsAt, Array<T, Descriptor<T>::d> externalVector)
+{
+    applyProcessingFunctional(
+        new MaskedSetExternalVectorFunctional2D<T, Descriptor>(
+            flag, vectorStartsAt, externalVector),
+        domain, lattice, mask);
 }
 
 template <typename T, template <class U> class Descriptor, class ExternalVector>
