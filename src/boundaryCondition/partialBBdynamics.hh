@@ -8,6 +8,14 @@
 
 #include "partialBBdynamics.h"
 
+#include "core/cell.h"
+#include "core/dynamicsIdentifiers.h"
+#include "latticeBoltzmann/dynamicsTemplates.h"
+#include "latticeBoltzmann/momentTemplates.h"
+#include "latticeBoltzmann/externalForceTemplates.h"
+#include "latticeBoltzmann/grayscaleDynamicsTemplates.h"
+#include "core/latticeStatistics.h"
+
 namespace plb {
 /* *************** Class PartialBBdynamics *********************************************** */
 
@@ -181,6 +189,102 @@ T PartialBBdynamics<T, Descriptor>::PSMCollision(
                      + B * fTmp[iPopOpp];
     }
     return invRho * invRho * jSqr;  // return uSqr
+}
+
+/* *************** Class ExternalMomentGrayscaleBGKdynamics
+ * *********************************************** */
+
+template <typename T, template <typename U> class Descriptor>
+int ExternalMomentGrayscaleBGKdynamics<T, Descriptor>::id =
+    meta::registerGeneralDynamics<T, Descriptor, ExternalMomentGrayscaleBGKdynamics<T, Descriptor>>(
+        "BGK_Grayscale_ExternalMoment");
+
+/** \param omega_ relaxation parameter, related to the dynamic viscosity
+ */
+template <typename T, template <typename U> class Descriptor>
+ExternalMomentGrayscaleBGKdynamics<T, Descriptor>::ExternalMomentGrayscaleBGKdynamics(T omega_) :
+    IsoThermalBulkDynamics<T, Descriptor>(omega_)
+{ }
+
+template <typename T, template <typename U> class Descriptor>
+ExternalMomentGrayscaleBGKdynamics<T, Descriptor>::ExternalMomentGrayscaleBGKdynamics(
+    HierarchicUnserializer &unserializer) :
+    IsoThermalBulkDynamics<T, Descriptor>(T())
+{
+    this->unserialize(unserializer);
+}
+
+template <typename T, template <typename U> class Descriptor>
+ExternalMomentGrayscaleBGKdynamics<T, Descriptor>
+    *ExternalMomentGrayscaleBGKdynamics<T, Descriptor>::clone() const
+{
+    return new ExternalMomentGrayscaleBGKdynamics<T, Descriptor>(*this);
+}
+
+template <typename T, template <typename U> class Descriptor>
+int ExternalMomentGrayscaleBGKdynamics<T, Descriptor>::getId() const
+{
+    return id;
+}
+
+template <typename T, template <typename U> class Descriptor>
+void ExternalMomentGrayscaleBGKdynamics<T, Descriptor>::collide(
+    Cell<T, Descriptor> &cell, BlockStatistics &statistics)
+{
+    T &rho = *cell.getExternal(Descriptor<T>::ExternalField::densityBeginsAt);
+    T rhoBar = Descriptor<T>::rhoBar(rho);
+    T grayscaleSolidFraction =
+        *cell.getExternal(Descriptor<T>::ExternalField::grayscaleSolidFractionBeginsAt);
+    Array<T, Descriptor<T>::d> j;
+    j.from_cArray(cell.getExternal(Descriptor<T>::ExternalField::momentumBeginsAt));
+    T uSqr = grayscaleDynamicsTemplates<T, Descriptor>::bgk_ma2_grayscale_collision(
+        cell, rhoBar, j, this->getOmega(), grayscaleSolidFraction);
+    if (cell.takesStatistics()) {
+        gatherStatistics(statistics, rhoBar, uSqr);
+    }
+}
+
+template <typename T, template <typename U> class Descriptor>
+void ExternalMomentGrayscaleBGKdynamics<T, Descriptor>::collideExternal(
+    Cell<T, Descriptor> &cell, T rhoBar, Array<T, Descriptor<T>::d> const &j, T solidFraction,
+    BlockStatistics &stat)
+{
+    T uSqr = grayscaleDynamicsTemplates<T, Descriptor>::bgk_ma2_grayscale_collision(
+        cell, rhoBar, j, this->getOmega(), solidFraction);
+    if (cell.takesStatistics()) {
+        gatherStatistics(stat, rhoBar, uSqr);
+    }
+}
+
+template <typename T, template <typename U> class Descriptor>
+T ExternalMomentGrayscaleBGKdynamics<T, Descriptor>::computeEquilibrium(
+    plint iPop, T rhoBar, Array<T, Descriptor<T>::d> const &j, T jSqr, T) const
+{
+    T invRho = Descriptor<T>::invRho(rhoBar);
+    return dynamicsTemplates<T, Descriptor>::bgk_ma2_equilibrium(iPop, rhoBar, invRho, j, jSqr);
+}
+
+template <typename T, template <typename U> class Descriptor>
+void ExternalMomentGrayscaleBGKdynamics<T, Descriptor>::computeVelocity(
+    Cell<T, Descriptor> const &cell, Array<T, Descriptor<T>::d> &u) const
+{
+    T const &rho = *cell.getExternal(Descriptor<T>::ExternalField::densityBeginsAt);
+    u.from_cArray(cell.getExternal(Descriptor<T>::ExternalField::momentumBeginsAt));
+    u /= rho;
+}
+
+template <typename T, template <typename U> class Descriptor>
+T ExternalMomentGrayscaleBGKdynamics<T, Descriptor>::computeRhoBar(
+    Cell<T, Descriptor> const &cell) const
+{
+    return momentTemplates<T, Descriptor>::get_rhoBar(cell);
+}
+
+template <typename T, template <typename U> class Descriptor>
+void ExternalMomentGrayscaleBGKdynamics<T, Descriptor>::computeRhoBarJ(
+    Cell<T, Descriptor> const &cell, T &rhoBar, Array<T, Descriptor<T>::d> &j) const
+{
+    momentTemplates<T, Descriptor>::get_rhoBar_j(cell, rhoBar, j);
 }
 
 }  // namespace plb

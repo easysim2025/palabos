@@ -1,0 +1,44 @@
+<?xml version="1.0" ?>
+<geometry>
+    <!-- Size (in voxels) of the simulation domain. -->
+    <size> 
+	<x> 300 </x> <y> 50 </y>
+    </size>
+</geometry>
+
+<boundary>
+    <!-- Force field input  -->
+    <forceInlet> 0.00005 </forceInlet>	 
+</boundary>
+
+<fluids>
+    <!-- Cohesion force between phases (corresponds to interfacial tension) Huang et al., 2007. -->
+    <G> 0.9 </G>
+    <omega_1> 1.0 </omega_1>
+    <omega_2> 1.0 </omega_2>
+    <!-- Wetting forces Huang et al., 2007. -->
+    <!-- DOI:10.1103/PhysRevE.76.066701 -->
+    <!-- cos(theta) = 4*Gads_f1_s1/( G*( rho_f1-rho_res ) ) -->
+    <!-- Wetting: fluid #1 -->
+    <Gads_1>  -0.1 </Gads_1>
+    <!-- Wetting: fluid #2 -->
+    <Gads_2>   0.1 </Gads_2>
+    <!-- Main density -->
+    <rhoMain> 2.0 </rhoMain>
+    <!-- Dissolved density -->
+    <rhoRes> 0.06 </rhoRes>
+    <!-- Solid fraction of solid w.r.t fluid #1 -->
+    <grayscaleSolidFrac_1> 0.9 </grayscaleSolidFrac_1>
+    <!-- Solid fraction of solid w.r.t fluid #2 -->
+    <grayscaleSolidFrac_2> 0.0 </grayscaleSolidFrac_2>
+</fluids>
+
+
+<output>
+    <!-- Output folder -->
+    <out_folder>tmp2D/</out_folder>
+    <!-- Maximum iterations -->
+    <simTime> 10000 </simTime>
+    <!-- Plot density gifs -->
+    <it_gif> 1000 </it_gif>
+</output>
