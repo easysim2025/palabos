@@ -653,10 +653,10 @@ const int MRTD3Q27DescriptorBase<T>::shearViscIndexes[MRTD3Q27DescriptorBase<T>:
 template <typename T>
 const T MRTD3Q27DescriptorBase<T>::S[BaseDescriptor::q] = {
     /*s0*/ (T)1,     // rho (conserved)
-    /*s1*/ (T)1.1,   // unknown value. set to 1.1 arbitrarily
-    /*s2*/ (T)1,     // j_x
-    /*s3*/ (T)1,     // j_y
-    /*s4*/ (T)1,     // j_z
+    /*s1*/ (T)1,     // j_x
+    /*s2*/ (T)1,     // j_y
+    /*s3*/ (T)1,     // j_z
+    /*s4*/ (T)1.1,   // unknown value. set to 1.1 arbitrarily
     /*s5*/ T(),      // <=> nu index
     /*s6*/ T(),      // = s5
     /*s7*/ T(),      // = s5
