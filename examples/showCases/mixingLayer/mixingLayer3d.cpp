@@ -38,12 +38,15 @@
  * discontinuities on corner nodes.
  **/
 
+#include <algorithm>
 #include <cmath>
+#include <iomanip>
 #include <iostream>
+#include <vector>
 
-#include "boundaryCondition/bounceBackModels2D.hh"
 #include "complexDynamics/smagorinskyDynamics.h"
 #include "core/units.h"
+#include "io/parallelIO.h"
 #include "multiBlock/multiBlockLattice3D.h"
 #include "palabos2D.h"
 #include "palabos2D.hh"
@@ -85,15 +88,16 @@ public:
                 plint globalY = nz * (iY + relativeOffset.y + globalX);
                 plint aY = iY + relativeOffset.y;
 
-                T y = (T)aY / (T)ny;
                 for (plint iZ = domain.z0; iZ <= domain.z1; ++iZ) {
                     plint aZ = iZ + relativeOffset.z;
 
                     Array<T, Descriptor<T>::d> u;
                     u.resetToZero();
 
-                    u[0] = 0.5 * parameters.getLatticeU()
-                           * std::erf((y - 0.5) / sqrt(2 * M_PI) * parameters.getResolution());
+                    u[0] =
+                        0.5 * parameters.getLatticeU()
+                        * std::erf(
+                            ((T)aY - (T)ny / (T)2) / sqrt(2 * M_PI) * parameters.getResolution());
 
                     plint globalZ = iZ + relativeOffset.z + globalY;
 
@@ -111,8 +115,14 @@ public:
                         T phase = i > 3 ? 2 * M_PI * rand_num : T();
                         perturbation += cos(kx * aX + phase) + cos(kz * aZ + phase);
                     }
+                    perturbation /= 24;
 
-                    u[0] += amplitude * parameters.getLatticeU() * perturbation;
+                    T total =
+                        amplitude * parameters.getLatticeU()
+                        * exp(-0.5 * util::sqr(((T)aY - (T)ny / (T)2) / parameters.getResolution()))
+                        * perturbation;
+
+                    u[0] += total;
                     iniCellAtEquilibrium(lattice.get(iX, iY, iZ), rho, u);
                     ++rng_index;
                 }
@@ -162,29 +172,6 @@ void mixinLayerSetup(
 }
 
 template <class BlockLatticeT>
-void writeGifs(BlockLatticeT &lattice, IncomprFlowParam<T> const &parameters, plint iter)
-{
-    const plint imSize = 600;
-    const plint nx = parameters.getNx();
-    const plint ny = parameters.getNy();
-    const plint nz = parameters.getNz();
-    const plint zComponent = 2;
-
-    Box3D slice(0, nx - 1, 0, ny - 1, nz / 2, nz / 2);
-    ImageWriter<T> imageWriter("leeloo");
-
-    imageWriter.writeScaledGif(
-        createFileName("uz", iter, 6), *computeVelocityComponent(lattice, slice, zComponent),
-        imSize, imSize);
-
-    imageWriter.writeScaledGif(
-        createFileName("uNorm", iter, 6), *computeVelocityNorm(lattice, slice), imSize, imSize);
-    imageWriter.writeScaledGif(
-        createFileName("omega", iter, 6),
-        *computeNorm(*computeVorticity(*computeVelocity(lattice)), slice), imSize, imSize);
-}
-
-template <class BlockLatticeT>
 void writeVTK(BlockLatticeT &lattice, IncomprFlowParam<T> const &parameters, plint iter)
 {
     T dx = parameters.getDeltaX();
@@ -196,6 +183,28 @@ void writeVTK(BlockLatticeT &lattice, IncomprFlowParam<T> const &parameters, pli
     vtkOut.writeData<3, float>(*computeVelocity(lattice), "velocity", dx / dt);
     vtkOut.writeData<float>(*computeVelocityNorm(lattice), "velocityNorm", dx / dt);
     vtkOut.writeData<3, float>(*computeVorticity(*computeVelocity(lattice)), "vorticity", 1. / dt);
+}
+
+std::vector<T> computeAverageVelocityProfile(MultiBlockLattice3D<T, DESCRIPTOR> &lattice)
+{
+    auto velocity = computeVelocity(lattice);
+    std::vector<T> avgVelocityProfile;
+    for (plint iY = 0; iY < lattice.getNy(); ++iY) {
+        Box3D slice(0, lattice.getNx() - 1, iY, iY, 0, lattice.getNz() - 1);
+        auto avgVel = computeAverage(*velocity, slice);
+        avgVelocityProfile.push_back(avgVel[0]);
+    }
+    return avgVelocityProfile;
+}
+
+T computeDeltaM(std::vector<T> const &averageVelocityProfile, IncomprFlowParam<T> &parameters)
+{
+    T deltaM = T();
+    for (plint iY = 0; iY < parameters.getNy(); ++iY) {
+        deltaM += (0.25 - util::sqr(averageVelocityProfile[0] / parameters.getLatticeU()))
+                  * parameters.getDeltaX();
+    }
+    return deltaM;
 }
 
 int main(int argc, char *argv[])
@@ -212,14 +221,13 @@ int main(int argc, char *argv[])
         64.,      // ly
         64.       // lz
     );
-    const T logT = (T)1 / (T)10;
+    const T logT = (T)1 / (T)100;
 #ifndef PLB_REGRESSION
-    const T vtkSave = (T)1 / (T)100;
+    const T vtkSave = (T)1 / (T)10;
     const T maxT = (T)1000.1;
 #else
     const T maxT = (T)0.51;
 #endif
-
     pcout << "omega= " << parameters.getOmega() << std::endl;
     writeLogFile(parameters, "3D Mixing Layer");
 
@@ -235,6 +243,9 @@ int main(int argc, char *argv[])
 
     mixinLayerSetup(lattice, parameters, *boundaryCondition);
 
+    pcout << "Starting simulation" << std::endl;
+    plb_ofstream deltaMfile("delta_m.dat");
+
 #ifndef PLB_REGRESSION
     T previousIterationTime = T();
 #endif
@@ -243,13 +254,13 @@ int main(int argc, char *argv[])
         global::timer("mainLoop").restart();
 
 #ifndef PLB_REGRESSION
-        if (iT % parameters.nStep(vtkSave) == 0 && iT > 0) {
+        if (iT % std::max(parameters.nStep(vtkSave), (plint)1) == 0) {
             pcout << "Saving VTK file ..." << endl;
             writeVTK(lattice, parameters, iT);
         }
 #endif
 
-        if (iT % parameters.nStep(logT) == 0) {
+        if (iT % std::max(parameters.nStep(logT), (plint)1) == 0) {
             pcout << "step " << iT << "; t=" << iT * parameters.getDeltaT();
         }
 
@@ -258,11 +269,23 @@ int main(int argc, char *argv[])
 
         // Access averages from internal statistics ( their value is defined
         //   only after the call to lattice.collideAndStream() )
-        if (iT % parameters.nStep(logT) == 0) {
-            pcout << "; av energy=" << setprecision(10) << getStoredAverageEnergy<T>(lattice)
-                  << "; av rho=" << setprecision(10) << getStoredAverageDensity<T>(lattice) << endl;
+        if (iT % std::max(parameters.nStep(logT), (plint)1) == 0) {
+            auto velocity = computeVelocity(lattice);
+            plb_ofstream velFile("velocity.dat");
+            std::vector<T> avgVelocityProfile = computeAverageVelocityProfile(lattice);
+            for (plint iY = 0; iY < parameters.getNy(); ++iY) {
+                velFile << iY << " " << avgVelocityProfile[iY] << std::endl;
+            }
+            velFile.close();
+            T deltaM = computeDeltaM(avgVelocityProfile, parameters);
+            deltaMfile << iT << " " << setprecision(10) << deltaM << std::endl;
+
+            pcout << "; av energy= " << setprecision(10) << getStoredAverageEnergy<T>(lattice)
+                  << "; av rho= " << setprecision(10) << getStoredAverageDensity<T>(lattice)
+                  << endl;
 #ifndef PLB_REGRESSION
             pcout << "Time spent during previous iteration: " << previousIterationTime << endl;
+
 #endif
         }
 
@@ -270,6 +293,7 @@ int main(int argc, char *argv[])
         previousIterationTime = global::timer("mainLoop").stop();
 #endif
     }
+    deltaMfile.close();
 
     delete boundaryCondition;
 }
