@@ -310,8 +310,8 @@ int main(int argc, char *argv[])
             deltaMfile << iT * parameters.getLatticeU() / iniDeltaM << " " << setprecision(10)
                        << deltaM << std::endl;
             for (plint iY = 0; iY < parameters.getNy(); ++iY) {
-            velFile << ((T)iY - (T)parameters.getNy() / 2) / deltaM << " "
-                    << avgVelocityProfile[iY] << std::endl;
+                velFile << ((T)iY - (T)parameters.getNy() / 2) / deltaM << " "
+                        << avgVelocityProfile[iY] << std::endl;
             }
 
             velFile.close();
