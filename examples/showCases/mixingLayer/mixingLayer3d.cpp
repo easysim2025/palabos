@@ -44,8 +44,10 @@
 #include <iostream>
 #include <vector>
 
+#include "boundaryCondition/boundaryCondition.h"
 #include "complexDynamics/smagorinskyDynamics.h"
 #include "core/units.h"
+#include "dataProcessors/dataInitializerWrapper2D.h"
 #include "io/parallelIO.h"
 #include "multiBlock/multiBlockLattice3D.h"
 #include "palabos2D.h"
@@ -107,22 +109,29 @@ public:
                         rng_index = globalZ;
                     }
 
-                    T perturbation = T();
+                    T perturbation[3] = {T(), T(), T()};
                     T rand_num = (T)eng() / (T)sitmo::prng_engine::max();
                     for (plint i = 0; i < 12; ++i) {
                         T kx = 2 * M_PI * waveNumbers[i][0] / nx;
                         T kz = 2 * M_PI * waveNumbers[i][1] / nz;
                         T phase = i > 3 ? 2 * M_PI * rand_num : T();
-                        perturbation += cos(kx * aX + phase) + cos(kz * aZ + phase);
+                        perturbation[0] +=
+                            cos(kx * aX + kz * aZ + phase) + sin(kx * aX + kz * aZ + phase);
+                        perturbation[1] += sin(kx * aX + kz * aZ + phase);
+                        perturbation[2] += -sin(kx * aX + kz * aZ + phase);
                     }
-                    perturbation /= 24;
 
-                    T total =
-                        amplitude * parameters.getLatticeU()
-                        * exp(-0.5 * util::sqr(((T)aY - (T)ny / (T)2) / parameters.getResolution()))
-                        * perturbation;
+                    for (int i = 0; i < 3; ++i) {
+                        perturbation[i] *=
+                            amplitude * parameters.getLatticeU()
+                            * exp(
+                                -0.5
+                                * util::sqr(((T)aY - (T)ny / (T)2) / parameters.getResolution()));
+                    }
+                    for (int i = 0; i < 3; ++i) {
+                        u[i] += perturbation[i];
+                    }
 
-                    u[0] += total;
                     iniCellAtEquilibrium(lattice.get(iX, iY, iZ), rho, u);
                     ++rng_index;
                 }
@@ -151,13 +160,17 @@ void mixinLayerSetup(
     const plint nx = parameters.getNx();
     const plint ny = parameters.getNy();
     const plint nz = parameters.getNz();
-    Box3D topLid = Box3D(0, nx - 1, ny - 1, ny - 1, 0, nz - 1);
-    Box3D bottomLid = Box3D(0, nx - 1, 0, 0, 0, nz - 1);
+    Box3D top = Box3D(0, nx - 1, ny - 1, ny - 1, 0, nz - 1);
+    Box3D bottom = Box3D(0, nx - 1, 0, 0, 0, nz - 1);
 
-    boundaryCondition.addVelocityBoundary1P(topLid, lattice, boundary::freeslip);
-    boundaryCondition.addVelocityBoundary1N(bottomLid, lattice, boundary::freeslip);
+    // boundaryCondition.addVelocityBoundary1P(topLid, lattice, boundary::freeslip);
+    // boundaryCondition.addVelocityBoundary1N(bottomLid, lattice, boundary::freeslip);
+    boundaryCondition.addVelocityBoundary1P(top, lattice, boundary::dirichlet);
+    boundaryCondition.addVelocityBoundary1N(bottom, lattice, boundary::dirichlet);
+    setBoundaryVelocity(lattice, top, {parameters.getLatticeU() / 2, T(), T()});
+    setBoundaryVelocity(lattice, bottom, {-parameters.getLatticeU() / 2, T(), T()});
 
-    T amplitude = 0.1;
+    T amplitude = 0.01;
     uint32_t seed = 1;
 
     applyProcessingFunctional(
@@ -201,8 +214,7 @@ T computeDeltaM(std::vector<T> const &averageVelocityProfile, IncomprFlowParam<T
 {
     T deltaM = T();
     for (plint iY = 0; iY < parameters.getNy(); ++iY) {
-        deltaM += (0.25 - util::sqr(averageVelocityProfile[0] / parameters.getLatticeU()))
-                  * parameters.getDeltaX();
+        deltaM += (0.25 - util::sqr(averageVelocityProfile[iY] / parameters.getLatticeU()));
     }
     return deltaM;
 }
@@ -221,9 +233,9 @@ int main(int argc, char *argv[])
         64.,      // ly
         64.       // lz
     );
-    const T logT = (T)1 / (T)100;
+    const T logT = (T)1 / (T)10;
 #ifndef PLB_REGRESSION
-    const T vtkSave = (T)1 / (T)10;
+    const T vtkSave = (T)1 / (T)1;
     const T maxT = (T)1000.1;
 #else
     const T maxT = (T)0.51;
@@ -242,6 +254,9 @@ int main(int argc, char *argv[])
         createInterpBoundaryCondition3D<T, DESCRIPTOR>();
 
     mixinLayerSetup(lattice, parameters, *boundaryCondition);
+
+    std::vector<T> iniAvgVelocityProfile = computeAverageVelocityProfile(lattice);
+    T iniDeltaM = computeDeltaM(iniAvgVelocityProfile, parameters);
 
     pcout << "Starting simulation" << std::endl;
     plb_ofstream deltaMfile("delta_m.dat");
@@ -270,16 +285,16 @@ int main(int argc, char *argv[])
         // Access averages from internal statistics ( their value is defined
         //   only after the call to lattice.collideAndStream() )
         if (iT % std::max(parameters.nStep(logT), (plint)1) == 0) {
-            auto velocity = computeVelocity(lattice);
             plb_ofstream velFile("velocity.dat");
             std::vector<T> avgVelocityProfile = computeAverageVelocityProfile(lattice);
-            for (plint iY = 0; iY < parameters.getNy(); ++iY) {
-                velFile << iY << " " << avgVelocityProfile[iY] << std::endl;
-            }
-            velFile.close();
             T deltaM = computeDeltaM(avgVelocityProfile, parameters);
-            deltaMfile << iT << " " << setprecision(10) << deltaM << std::endl;
+            deltaMfile << iT * parameters.getLatticeU() / iniDeltaM << " " << setprecision(10)
+                       << deltaM << std::endl;
+            for (plint iY = 0; iY < parameters.getNy(); ++iY) {
+                velFile << iY / deltaM << " " << avgVelocityProfile[iY] << std::endl;
+            }
 
+            velFile.close();
             pcout << "; av energy= " << setprecision(10) << getStoredAverageEnergy<T>(lattice)
                   << "; av rho= " << setprecision(10) << getStoredAverageDensity<T>(lattice)
                   << endl;
