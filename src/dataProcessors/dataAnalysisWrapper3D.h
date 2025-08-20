@@ -2134,6 +2134,10 @@ template <typename T>
 std::unique_ptr<MultiScalarField3D<T> > computeQcriterion(
     MultiTensorField3D<T, 3> &vorticity, MultiTensorField3D<T, 6> &S);
 
+template <typename T, template <typename U> class Descriptor>
+std::unique_ptr<MultiScalarField3D<T> > computeQcriterion(
+    MultiBlockLattice3D<T, Descriptor> &lattice);
+
 /* *************** Instantaneous reynolds stress computation from avg vel and vel
  * ******************** */
 template <typename T>

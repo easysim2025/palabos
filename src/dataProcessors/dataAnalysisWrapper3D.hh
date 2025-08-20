@@ -38,6 +38,7 @@
 #ifndef DATA_ANALYSIS_WRAPPER_3D_HH
 #define DATA_ANALYSIS_WRAPPER_3D_HH
 
+#include <memory>
 #include "atomicBlock/dataProcessorWrapper3D.h"
 #include "atomicBlock/reductiveDataProcessorWrapper3D.h"
 #include "dataProcessors/dataAnalysisFunctional3D.h"
@@ -5001,6 +5002,16 @@ std::unique_ptr<MultiScalarField3D<T> > computeQcriterion(
     MultiTensorField3D<T, 3> &vorticity, MultiTensorField3D<T, 6> &S)
 {
     return computeQcriterion(vorticity, S, vorticity.getBoundingBox());
+}
+
+template <typename T, template <typename U> class Descriptor>
+std::unique_ptr<MultiScalarField3D<T> > computeQcriterion(
+    MultiBlockLattice3D<T, Descriptor> &lattice)
+{
+    auto vel = computeVelocity(lattice);
+    auto vorticity = computeVorticity(*vel);
+    auto strainRate = computeStrainRateFromStress(lattice);
+    return computeQcriterion(*vorticity, *strainRate);
 }
 
 /* *************** lambda2-criterion from vorticity and strain rate fields ******************** */

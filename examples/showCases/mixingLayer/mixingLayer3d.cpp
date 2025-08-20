@@ -42,12 +42,12 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <string>
 #include <vector>
 
 #include "boundaryCondition/boundaryCondition.h"
 #include "complexDynamics/smagorinskyDynamics.h"
 #include "core/units.h"
-#include "dataProcessors/dataInitializerWrapper2D.h"
 #include "io/parallelIO.h"
 #include "multiBlock/multiBlockLattice3D.h"
 #include "palabos2D.h"
@@ -60,6 +60,18 @@ using namespace std;
 
 typedef double T;
 #define DESCRIPTOR descriptors::D3Q19Descriptor
+
+template <typename Ty>
+std::string stringify(Ty number)
+{
+    std::ostringstream oss;
+    if (!(oss << number)) {
+        std::cout << "Error in function stringify" << std::endl;
+        exit(1);
+    }
+
+    return oss.str();
+}
 
 template <typename T, template <class U> class Descriptor>
 class InitialMixingLayerFunctional3D : public BoxProcessingFunctional3D_L<T, Descriptor> {
@@ -163,14 +175,14 @@ void mixinLayerSetup(
     Box3D top = Box3D(0, nx - 1, ny - 1, ny - 1, 0, nz - 1);
     Box3D bottom = Box3D(0, nx - 1, 0, 0, 0, nz - 1);
 
-    // boundaryCondition.addVelocityBoundary1P(topLid, lattice, boundary::freeslip);
-    // boundaryCondition.addVelocityBoundary1N(bottomLid, lattice, boundary::freeslip);
-    boundaryCondition.addVelocityBoundary1P(top, lattice, boundary::dirichlet);
-    boundaryCondition.addVelocityBoundary1N(bottom, lattice, boundary::dirichlet);
-    setBoundaryVelocity(lattice, top, {parameters.getLatticeU() / 2, T(), T()});
-    setBoundaryVelocity(lattice, bottom, {-parameters.getLatticeU() / 2, T(), T()});
+    boundaryCondition.addVelocityBoundary1P(top, lattice, boundary::freeslip);
+    boundaryCondition.addVelocityBoundary1N(bottom, lattice, boundary::freeslip);
+    // boundaryCondition.addVelocityBoundary1P(top, lattice, boundary::dirichlet);
+    // boundaryCondition.addVelocityBoundary1N(bottom, lattice, boundary::dirichlet);
+    // setBoundaryVelocity(lattice, top, {parameters.getLatticeU() / 2, T(), T()});
+    // setBoundaryVelocity(lattice, bottom, {-parameters.getLatticeU() / 2, T(), T()});
 
-    T amplitude = 0.01;
+    T amplitude = 0.005;
     uint32_t seed = 1;
 
     applyProcessingFunctional(
@@ -191,11 +203,12 @@ void writeVTK(BlockLatticeT &lattice, IncomprFlowParam<T> const &parameters, pli
     T dt = parameters.getDeltaT();
 
     // VtkImageOutput3D<T> vtkOut(createFileName("vtk", iter, 6), dx);
-    ParallelVtkImageOutput3D<T> vtkOut(createFileName("vtk", iter, 6), 3, dx);
+    ParallelVtkImageOutput3D<T> vtkOut(createFileName("vtk", iter, 6), 4, dx);
 
     vtkOut.writeData<3, float>(*computeVelocity(lattice), "velocity", dx / dt);
     vtkOut.writeData<float>(*computeVelocityNorm(lattice), "velocityNorm", dx / dt);
     vtkOut.writeData<3, float>(*computeVorticity(*computeVelocity(lattice)), "vorticity", 1. / dt);
+    vtkOut.writeData<float>(*computeQcriterion(lattice), "q-criterion", 1. / dt);
 }
 
 std::vector<T> computeAverageVelocityProfile(MultiBlockLattice3D<T, DESCRIPTOR> &lattice)
@@ -219,6 +232,11 @@ T computeDeltaM(std::vector<T> const &averageVelocityProfile, IncomprFlowParam<T
     return deltaM;
 }
 
+plint nStep(T time, T deltaT)
+{
+    return (plint)(time / deltaT + (T)0.5);
+}
+
 int main(int argc, char *argv[])
 {
     plbInit(&argc, &argv);
@@ -233,10 +251,10 @@ int main(int argc, char *argv[])
         64.,      // ly
         64.       // lz
     );
-    const T logT = (T)1 / (T)10;
+    const T logT = (T)1 / (T)50;
 #ifndef PLB_REGRESSION
-    const T vtkSave = (T)1 / (T)1;
-    const T maxT = (T)1000.1;
+    const T vtkSave = (T)1;
+    const T maxT = (T)400.1;
 #else
     const T maxT = (T)0.51;
 #endif
@@ -244,7 +262,7 @@ int main(int argc, char *argv[])
     writeLogFile(parameters, "3D Mixing Layer");
 
     T omega = parameters.getOmega();
-    T cSmago = 0.14;
+    T cSmago = 0.16;
 
     MultiBlockLattice3D<T, DESCRIPTOR> lattice(
         parameters.getNx(), parameters.getNy(), parameters.getNz(),
@@ -257,25 +275,26 @@ int main(int argc, char *argv[])
 
     std::vector<T> iniAvgVelocityProfile = computeAverageVelocityProfile(lattice);
     T iniDeltaM = computeDeltaM(iniAvgVelocityProfile, parameters);
+    T deltaT = parameters.getLatticeU() / iniDeltaM;
 
     pcout << "Starting simulation" << std::endl;
-    plb_ofstream deltaMfile("delta_m.dat");
+    plb_ofstream deltaMfile("./tmp/delta_m.dat");
 
 #ifndef PLB_REGRESSION
     T previousIterationTime = T();
 #endif
     // Loop over main time iteration.
-    for (plint iT = 0; iT < parameters.nStep(maxT); ++iT) {
+    for (plint iT = 0; iT < nStep(maxT, deltaT); ++iT) {
         global::timer("mainLoop").restart();
 
 #ifndef PLB_REGRESSION
-        if (iT % std::max(parameters.nStep(vtkSave), (plint)1) == 0) {
+        if (iT % std::max(nStep(vtkSave, deltaT), (plint)1) == 0) {
             pcout << "Saving VTK file ..." << endl;
             writeVTK(lattice, parameters, iT);
         }
 #endif
 
-        if (iT % std::max(parameters.nStep(logT), (plint)1) == 0) {
+        if (iT % std::max(nStep(logT, deltaT), (plint)1) == 0) {
             pcout << "step " << iT << "; t=" << iT * parameters.getDeltaT();
         }
 
@@ -284,14 +303,15 @@ int main(int argc, char *argv[])
 
         // Access averages from internal statistics ( their value is defined
         //   only after the call to lattice.collideAndStream() )
-        if (iT % std::max(parameters.nStep(logT), (plint)1) == 0) {
-            plb_ofstream velFile("velocity.dat");
+        if (iT % std::max(nStep(logT, deltaT), (plint)1) == 0) {
+            plb_ofstream velFile(("./tmp/velocity_" + stringify(iT) + ".dat").c_str());
             std::vector<T> avgVelocityProfile = computeAverageVelocityProfile(lattice);
             T deltaM = computeDeltaM(avgVelocityProfile, parameters);
             deltaMfile << iT * parameters.getLatticeU() / iniDeltaM << " " << setprecision(10)
                        << deltaM << std::endl;
             for (plint iY = 0; iY < parameters.getNy(); ++iY) {
-                velFile << iY / deltaM << " " << avgVelocityProfile[iY] << std::endl;
+            velFile << ((T)iY - (T)parameters.getNy() / 2) / deltaM << " "
+                    << avgVelocityProfile[iY] << std::endl;
             }
 
             velFile.close();
