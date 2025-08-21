@@ -45,11 +45,15 @@
 #include <string>
 #include <vector>
 
+#include "atomicBlock/dataField3D.h"
+#include "atomicBlock/dataProcessingFunctional3D.h"
 #include "boundaryCondition/boundaryCondition.h"
 #include "complexDynamics/smagorinskyDynamics.h"
 #include "core/units.h"
+#include "dataProcessors/dataAnalysisWrapper3D.h"
 #include "io/parallelIO.h"
 #include "multiBlock/multiBlockLattice3D.h"
+#include "multiBlock/multiDataField3D.h"
 #include "palabos2D.h"
 #include "palabos2D.hh"
 #include "palabos3D.h"
@@ -196,6 +200,26 @@ void mixinLayerSetup(
     lattice.initialize();
 }
 
+template <typename T>
+std::unique_ptr<MultiScalarField3D<T> > computeDissipation(
+    MultiBlockLattice3D<T, DESCRIPTOR> &lattice, IncomprFlowParam<T> const &parameters)
+{
+    std::unique_ptr<MultiTensorField3D<T, 6> > strain = computeStrainRateFromStress(lattice);
+    std::unique_ptr<MultiScalarField3D<T> > strainSquared =
+        fullIndexContractionOfSymmetricTensors<T, (plint)3>(*strain, *strain);
+    auto dissipation = multiply((T)2 * parameters.getLatticeNu(), *strainSquared);
+
+    return dissipation;
+}
+
+template <typename T>
+T computeTotalDissipation(
+    MultiBlockLattice3D<T, DESCRIPTOR> &lattice, IncomprFlowParam<T> const &parameters)
+{
+    auto dissipation = computeDissipation(lattice, parameters);
+    return computeSum(*dissipation);
+}
+
 template <class BlockLatticeT>
 void writeVTK(BlockLatticeT &lattice, IncomprFlowParam<T> const &parameters, plint iter)
 {
@@ -203,12 +227,14 @@ void writeVTK(BlockLatticeT &lattice, IncomprFlowParam<T> const &parameters, pli
     T dt = parameters.getDeltaT();
 
     // VtkImageOutput3D<T> vtkOut(createFileName("vtk", iter, 6), dx);
-    ParallelVtkImageOutput3D<T> vtkOut(createFileName("vtk", iter, 6), 4, dx);
+    ParallelVtkImageOutput3D<T> vtkOut(createFileName("vtk", iter, 6), 5, dx);
 
     vtkOut.writeData<3, float>(*computeVelocity(lattice), "velocity", dx / dt);
     vtkOut.writeData<float>(*computeVelocityNorm(lattice), "velocityNorm", dx / dt);
     vtkOut.writeData<3, float>(*computeVorticity(*computeVelocity(lattice)), "vorticity", 1. / dt);
     vtkOut.writeData<float>(*computeQcriterion(lattice), "q-criterion", 1. / dt);
+    vtkOut.writeData<float>(
+        *computeDissipation(lattice, parameters), "dissipation", 1. / (dt * dt * dt));
 }
 
 std::vector<T> computeAverageVelocityProfile(MultiBlockLattice3D<T, DESCRIPTOR> &lattice)
@@ -308,7 +334,8 @@ int main(int argc, char *argv[])
             std::vector<T> avgVelocityProfile = computeAverageVelocityProfile(lattice);
             T deltaM = computeDeltaM(avgVelocityProfile, parameters);
             deltaMfile << iT * parameters.getLatticeU() / iniDeltaM << " " << setprecision(10)
-                       << deltaM << std::endl;
+                       << deltaM << " "
+                       << " " << computeTotalDissipation(lattice, parameters) << std::endl;
             for (plint iY = 0; iY < parameters.getNy(); ++iY) {
                 velFile << ((T)iY - (T)parameters.getNy() / 2) / deltaM << " "
                         << avgVelocityProfile[iY] << std::endl;
