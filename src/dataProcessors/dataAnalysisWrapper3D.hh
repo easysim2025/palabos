@@ -5342,7 +5342,7 @@ std::unique_ptr<MultiScalarField3D<T> > fullIndexContractionOfSymmetricTensors(
     MultiTensorField3D<T, SymmetricTensorImpl<T, nDim>::n> &B, Box3D domain)
 {
     std::unique_ptr<MultiScalarField3D<T> > result = generateMultiScalarField<T>(B, domain);
-    fullIndexContractionOfSymmetricTensors(A, B, *result, domain);
+    fullIndexContractionOfSymmetricTensors<T, nDim>(A, B, *result, domain);
     return result;
 }
 
@@ -5351,7 +5351,7 @@ std::unique_ptr<MultiScalarField3D<T> > fullIndexContractionOfSymmetricTensors(
     MultiTensorField3D<T, SymmetricTensorImpl<T, nDim>::n> &A,
     MultiTensorField3D<T, SymmetricTensorImpl<T, nDim>::n> &B)
 {
-    return fullIndexContractionOfSymmetricTensors(A, B, A.getBoundingBox());
+    return fullIndexContractionOfSymmetricTensors<T, nDim>(A, B, A.getBoundingBox());
 }
 
 /* *************** TensorField - TensorField inplace operations *************** */
