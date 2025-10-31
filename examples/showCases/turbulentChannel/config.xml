@@ -1,0 +1,99 @@
+<?xml version="1.0" ?>
+
+<geom>
+<!--     Resolution of the half width -->
+    <N> 10 </N>
+<!--     Length of the channel in multiples of pi*N -->
+    <lx> 2 </lx>
+<!--     Width of the channel in multiples of pi*N -->
+    <ly> 2 </ly>
+<!--     Height of the channel in multiples of N -->
+    <lz> 2 </lz>
+<!--     First cell distance to the wall in lattice units -->
+    <wallDistance> 0.5 </wallDistance>
+</geom>
+
+<bc>
+<!-- If rotation is used-->
+    <useRotation> True </useRotation>
+<!-- Kind of BC Model to be used. Pi computed using only local or finite difference information (local or FD or fdGradient)-->
+    <model> FD </model>
+<!-- 1D equation or log law : 1d or musker or monkewitz or monkewitz_musker-->
+    <law> musker </law>
+<!-- 1D equation or log law : 1d or musker or monkewitz or monkewitz_musker-->
+    <quadraturePoints> 16 </quadraturePoints>
+<!--     viscosityModel at the boundary : rans  or smago or nothing -->
+    <viscosityModel> rans </viscosityModel>
+<!--     Smagorinsky constant -->
+    <cSmago> 0.100 </cSmago>
+<!--     Choices are : zero, first, second, extrapolation and log -->
+    <uzInterp> first </uzInterp>
+<!--     Pi recomposition (zero, extrapolation, local, bLayer) -->
+    <piInterp> local </piInterp>
+</bc>
+
+<flow>
+<!--     Re tau = sqrt(tauw/rho)*N/nu, if we want the general case  -->
+    <ReTau> 1000 </ReTau>
+<!--     uMean is the mean velocity of the channel (max vel = 8/7*uMean) -->
+    <uMean> 0.1 </uMean>
+<!--     Smagorinsky model details -->
+    <Smago>
+    <!--     Either FD or local or vorticity or dynSmago or entropic or adm or mrt or consistent-mrt-->
+    <kind> consistent-mrt </kind>
+    <!--     Smagorinsky constant -->
+        <cSmago> 0.100 </cSmago>
+    <!--     Theta0 for the selective smagorinsky (only used in the vorticiy model) -->
+        <theta0> 20 </theta0>
+    </Smago>
+    
+    <firstCell>
+    <!--     Special treatment of the first cell (vorticity, streamwise, smago, rans, dynSmago, entropic, nothing) -->
+        <kind> nothing </kind>
+    <!--     Sransmagorinsky constant -->
+        <cSmago> 0.100 </cSmago>
+    <!--     Theta0 for the selective smagorinsky (only used in the vorticiy model) -->
+        <theta0> 20 </theta0>
+    <!--     If RANS is active then a filtering on the first cell is done. Chose on which quantities you want to apply it -->
+        <filter> 
+            <rho> false </rho>
+            <u> false </u>
+            <pi> false </pi>
+        </filter>
+    </firstCell>
+<!--     Choose if you want d rho / dy to be true or not -->
+    <extrapolateDensity> false </extrapolateDensity>
+<!--     Pertubation of the initial velocity field -->
+    <pertubation> 0.1 </pertubation>
+<!-- Different possibilities : ReTau, ReMean or ReTau -->
+    <forcingRef> ReMean </forcingRef>
+</flow>
+
+<io>
+<!--     Directory where the output will be stored -->
+    <output> ./tmp/ </output>
+<!--     Time where no stats are taken -->
+    <initializationTime> 300 </initializationTime>
+<!--     Time where mean values are evaluated -->
+    <meanTime> 350 </meanTime>
+<!--     Time where mean values are evaluated -->
+    <rmsTime> 350 </rmsTime>
+<!--     Time where the statistics are done -->
+    <logT> 0.001 </logT>
+<!--     Time where the images are aved -->
+    <imageT> 1.0e1 </imageT>
+<!--     Time where average images are saved -->
+    <avgT> 500.0 </avgT>
+<!--     movie stuff -->
+    <movie> 
+    <!--         if a movie is done or not -->
+        <doMovie> false </doMovie>
+    <!--         Time when movie is started -->
+        <startTime> 100.0 </startTime>
+    <!--         Time when movie is stoped -->
+        <stopTime> 115.0 </stopTime>
+    <!--         Increment where movie is saved -->
+        <movieTime> 0.0417 </movieTime>
+    </movie>
+</io>
+
