@@ -145,8 +145,10 @@ class FreeSurfaceComputeCurvature3D : public BoxProcessingFunctional3D {
 public:
     typedef T (*ContactAngleFunction)(T x, T y, T z);  // Returns the contact angle in degrees.
 public:
-    FreeSurfaceComputeCurvature3D(T contactAngle_) :
-        contactAngle(contactAngle_), contactAngleFunction(0)
+    FreeSurfaceComputeCurvature3D(T contactAngle_, T *contactAngleRelaxation_ = nullptr) :
+        contactAngle(contactAngle_),
+        contactAngleFunction(0),
+        contactAngleRelaxation(contactAngleRelaxation_)
     {
         // The contact angle must take values between 0 and 180 degrees. If it is negative,
         // this means that contact angle effects will not be modeled.
@@ -163,8 +165,11 @@ public:
             contactAngle *= pi / (T)180;
         }
     }
-    FreeSurfaceComputeCurvature3D(ContactAngleFunction contactAngleFunction_) :
-        contactAngle(-1.0), contactAngleFunction(contactAngleFunction_)
+    FreeSurfaceComputeCurvature3D(
+        ContactAngleFunction contactAngleFunction_, T *contactAngleRelaxation_ = nullptr) :
+        contactAngle(-1.0),
+        contactAngleFunction(contactAngleFunction_),
+        contactAngleRelaxation(contactAngleRelaxation_)
     {
         // The contact angle must take values between 0 and 180 degrees.
         // If the function pointer is 0, this means that contact angle effects will not be modeled.
@@ -197,6 +202,11 @@ public:
 private:
     T contactAngle;
     ContactAngleFunction contactAngleFunction;
+    T *contactAngleRelaxation;  // We use a relaxation scheme to enforce the equilibrium contact
+                                // angle. The relaxation parameter must be between 0 (no contact
+                                // angle enforcement), to 1 (no relaxation). This class accepts the
+                                // address of the relaxation parameter, so that it can be changed
+                                // depending on time from the application code.
     int useContactAngle;
 };
 
@@ -1145,11 +1155,13 @@ struct FreeSurfaceFields3D {
     FreeSurfaceFields3D(
         SparseBlockStructure3D const &blockStructure, Dynamics<T, Descriptor> *dynamics_,
         T rhoDefault_, T surfaceTension_, T contactAngle_,
-        Array<T, Descriptor<T>::ExternalField::sizeOfForce> force_) :
+        Array<T, Descriptor<T>::ExternalField::sizeOfForce> force_,
+        T *contactAngleRelaxation_ = nullptr) :
         dynamics(dynamics_),
         rhoDefault(rhoDefault_),
         surfaceTension(surfaceTension_),
         contactAngle(contactAngle_),
+        contactAngleRelaxation(contactAngleRelaxation_),
         force(force_),
         lattice(
             MultiBlockManagement3D(
@@ -1240,11 +1252,13 @@ struct FreeSurfaceFields3D {
         T rhoDefault_, T surfaceTension_, T contactAngle_,
         Array<T, Descriptor<T>::ExternalField::sizeOfForce> force_, plint numIBIterations,
         std::vector<Array<T, 3> > const &vertices, std::vector<T> const &areas,
-        std::vector<int> const &flags, VelFunction velFunction, int repelInterface = 0) :
+        std::vector<int> const &flags, VelFunction velFunction, int repelInterface = 0,
+        T *contactAngleRelaxation_ = nullptr) :
         dynamics(dynamics_),
         rhoDefault(rhoDefault_),
         surfaceTension(surfaceTension_),
         contactAngle(contactAngle_),
+        contactAngleRelaxation(contactAngleRelaxation_),
         force(force_),
         lattice(
             MultiBlockManagement3D(
@@ -1332,6 +1346,7 @@ struct FreeSurfaceFields3D {
         rhoDefault(rhs.rhoDefault),
         surfaceTension(rhs.surfaceTension),
         contactAngle(rhs.contactAngle),
+        contactAngleRelaxation(rhs.contactAngleRelaxation),
         useSurfaceTension(rhs.useSurfaceTension),
         force(rhs.force),
         lattice(rhs.lattice),
@@ -1361,6 +1376,7 @@ struct FreeSurfaceFields3D {
         std::swap(rhoDefault, rhs.rhoDefault);
         std::swap(surfaceTension, rhs.surfaceTension);
         std::swap(contactAngle, rhs.contactAngle);
+        std::swap(contactAngleRelaxation, rhs.contactAngleRelaxation);
         std::swap(useSurfaceTension, rhs.useSurfaceTension);
         std::swap(force, rhs.force);
         std::swap(lattice, rhs.lattice);
@@ -1467,7 +1483,8 @@ struct FreeSurfaceFields3D {
 
         if (useSurfaceTension) {
             integrateProcessingFunctional(
-                new FreeSurfaceComputeCurvature3D<T, Descriptor>(contactAngle),
+                new FreeSurfaceComputeCurvature3D<T, Descriptor>(
+                    contactAngle, contactAngleRelaxation),
                 lattice.getBoundingBox(), freeSurfaceArgs, pl);
 
             // To change to the curvature calculation with height functions, uncomment the next data
@@ -1568,7 +1585,8 @@ struct FreeSurfaceFields3D {
 
         if (useSurfaceTension) {
             integrateProcessingFunctional(
-                new FreeSurfaceComputeCurvature3D<T, Descriptor>(contactAngle),
+                new FreeSurfaceComputeCurvature3D<T, Descriptor>(
+                    contactAngle, contactAngleRelaxation),
                 lattice.getBoundingBox(), freeSurfaceArgs, pl);
 
             // To change to the curvature calculation with height functions, uncomment the next data
@@ -1726,6 +1744,7 @@ struct FreeSurfaceFields3D {
     T rhoDefault;
     T surfaceTension;
     T contactAngle;
+    T *contactAngleRelaxation;
     bool useSurfaceTension;
     Array<T, Descriptor<T>::ExternalField::sizeOfForce> force;
     MultiBlockLattice3D<T, Descriptor> lattice;
@@ -1767,13 +1786,15 @@ public:
         Group3D &group_, Dynamics<T, Descriptor> const &dynamics_, T rhoDefault_, T surfaceTension_,
         T contactAngle_, Array<T, Descriptor<T>::ExternalField::sizeOfForce> force_,
         std::string fluidname_ = "fluid1", std::string fsPrefix_ = "",
-        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false) :
+        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false,
+        T *contactAngleRelaxation_ = nullptr) :
         group(group_),
         dynamics(dynamics_),
         rhoDefault(rhoDefault_),
         surfaceTension(surfaceTension_),
         contactAngle(contactAngle_),
         contactAngleFunction(0),
+        contactAngleRelaxation(contactAngleRelaxation_),
         force(force_),
         fluidname(fluidname_),
         fsPrefix(fsPrefix_),
@@ -1796,13 +1817,15 @@ public:
         ContactAngleFunction contactAngleFunction_,
         Array<T, Descriptor<T>::ExternalField::sizeOfForce> force_,
         std::string fluidname_ = "fluid1", std::string fsPrefix_ = "",
-        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false) :
+        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false,
+        T *contactAngleRelaxation_ = nullptr) :
         group(group_),
         dynamics(dynamics_),
         rhoDefault(rhoDefault_),
         surfaceTension(surfaceTension_),
         contactAngle(-1.0),
         contactAngleFunction(contactAngleFunction_),
+        contactAngleRelaxation(contactAngleRelaxation_),
         force(force_),
         fluidname(fluidname_),
         fsPrefix(fsPrefix_),
@@ -1991,11 +2014,13 @@ public:
         if (useSurfaceTension) {
             if (contactAngleFunction == 0) {
                 actions.addProcessor(
-                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(contactAngle),
+                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(
+                        contactAngle, contactAngleRelaxation),
                     freeSurfaceBlocks, group.getBoundingBox());
             } else {
                 actions.addProcessor(
-                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(contactAngleFunction),
+                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(
+                        contactAngleFunction, contactAngleRelaxation),
                     freeSurfaceBlocks, group.getBoundingBox());
             }
         }
@@ -2150,11 +2175,13 @@ public:
         if (useSurfaceTension) {
             if (contactAngleFunction == 0) {
                 integrateProcessingFunctional(
-                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(contactAngle),
+                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(
+                        contactAngle, contactAngleRelaxation),
                     group.getBoundingBox(), freeSurfaceArgs, pl);
             } else {
                 integrateProcessingFunctional(
-                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(contactAngleFunction),
+                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(
+                        contactAngleFunction, contactAngleRelaxation),
                     group.getBoundingBox(), freeSurfaceArgs, pl);
             }
 
@@ -2295,6 +2322,11 @@ public:
         return contactAngleFunction;
     }
 
+    T *getContactAngleRelaxation() const
+    {
+        return contactAngleRelaxation;
+    }
+
     Array<T, Descriptor<T>::ExternalField::sizeOfForce> const &getForce() const
     {
         return force;
@@ -2324,6 +2356,7 @@ private:
     bool incompressibleModel;
     T rhoDefault, surfaceTension, contactAngle;
     ContactAngleFunction contactAngleFunction;
+    T *contactAngleRelaxation;
     Array<T, Descriptor<T>::ExternalField::sizeOfForce> force;
     std::string fluidname, fsPrefix, rhoBarJprefix;
     bool hasImmersedWalls;
@@ -2344,7 +2377,8 @@ public:
         Dynamics<T, Descriptor> *emptyNodeDynamics_, T rhoDefault_, T surfaceTension_,
         T contactAngle_, Array<T, Descriptor<T>::ExternalField::sizeOfForce> force_,
         std::string fluidname_ = "fluid1", std::string fsPrefix_ = "",
-        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false) :
+        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false,
+        T *contactAngleRelaxation_ = nullptr) :
         group(group_),
         lattice(0),
         dynamics(dynamics_),
@@ -2353,6 +2387,7 @@ public:
         surfaceTension(surfaceTension_),
         contactAngle(contactAngle_),
         contactAngleFunction(0),
+        contactAngleRelaxation(contactAngleRelaxation_),
         force(force_),
         fluidname(fluidname_),
         fsPrefix(fsPrefix_),
@@ -2374,7 +2409,8 @@ public:
         Group3D &group_, Dynamics<T, Descriptor> *dynamics_, T rhoDefault_, T surfaceTension_,
         T contactAngle_, Array<T, Descriptor<T>::ExternalField::sizeOfForce> force_,
         std::string fluidname_ = "fluid1", std::string fsPrefix_ = "",
-        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false) :
+        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false,
+        T *contactAngleRelaxation_ = nullptr) :
         group(group_),
         lattice(0),
         dynamics(dynamics_),
@@ -2382,6 +2418,7 @@ public:
         surfaceTension(surfaceTension_),
         contactAngle(contactAngle_),
         contactAngleFunction(0),
+        contactAngleRelaxation(contactAngleRelaxation_),
         force(force_),
         fluidname(fluidname_),
         fsPrefix(fsPrefix_),
@@ -2406,7 +2443,8 @@ public:
         ContactAngleFunction contactAngleFunction_,
         Array<T, Descriptor<T>::ExternalField::sizeOfForce> force_,
         std::string fluidname_ = "fluid1", std::string fsPrefix_ = "",
-        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false) :
+        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false,
+        T *contactAngleRelaxation_ = nullptr) :
         group(group_),
         lattice(0),
         dynamics(dynamics_),
@@ -2415,6 +2453,7 @@ public:
         surfaceTension(surfaceTension_),
         contactAngle(-1.0),
         contactAngleFunction(contactAngleFunction_),
+        contactAngleRelaxation(contactAngleRelaxation_),
         force(force_),
         fluidname(fluidname_),
         fsPrefix(fsPrefix_),
@@ -2437,7 +2476,8 @@ public:
         ContactAngleFunction contactAngleFunction_,
         Array<T, Descriptor<T>::ExternalField::sizeOfForce> force_,
         std::string fluidname_ = "fluid1", std::string fsPrefix_ = "",
-        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false) :
+        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false,
+        T *contactAngleRelaxation_ = nullptr) :
         group(group_),
         lattice(0),
         dynamics(dynamics_),
@@ -2445,6 +2485,7 @@ public:
         surfaceTension(surfaceTension_),
         contactAngle(-1.0),
         contactAngleFunction(contactAngleFunction_),
+        contactAngleRelaxation(contactAngleRelaxation_),
         force(force_),
         fluidname(fluidname_),
         fsPrefix(fsPrefix_),
@@ -2471,7 +2512,8 @@ public:
         T rhoDefault_, T surfaceTension_, T contactAngle_,
         Array<T, Descriptor<T>::ExternalField::sizeOfForce> force_,
         std::string fluidname_ = "fluid1", std::string fsPrefix_ = "",
-        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false) :
+        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false,
+        T *contactAngleRelaxation_ = nullptr) :
         group(group_),
         lattice(&lattice_),
         dynamics(dynamics_),
@@ -2480,6 +2522,7 @@ public:
         surfaceTension(surfaceTension_),
         contactAngle(contactAngle_),
         contactAngleFunction(0),
+        contactAngleRelaxation(contactAngleRelaxation_),
         force(force_),
         fluidname(fluidname_),
         fsPrefix(fsPrefix_),
@@ -2504,7 +2547,8 @@ public:
         Dynamics<T, Descriptor> *dynamics_, T rhoDefault_, T surfaceTension_, T contactAngle_,
         Array<T, Descriptor<T>::ExternalField::sizeOfForce> force_,
         std::string fluidname_ = "fluid1", std::string fsPrefix_ = "",
-        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false) :
+        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false,
+        T *contactAngleRelaxation_ = nullptr) :
         group(group_),
         lattice(&lattice_),
         dynamics(dynamics_),
@@ -2512,6 +2556,7 @@ public:
         surfaceTension(surfaceTension_),
         contactAngle(contactAngle_),
         contactAngleFunction(0),
+        contactAngleRelaxation(contactAngleRelaxation_),
         force(force_),
         fluidname(fluidname_),
         fsPrefix(fsPrefix_),
@@ -2538,7 +2583,8 @@ public:
         T rhoDefault_, T surfaceTension_, ContactAngleFunction contactAngleFunction_,
         Array<T, Descriptor<T>::ExternalField::sizeOfForce> force_,
         std::string fluidname_ = "fluid1", std::string fsPrefix_ = "",
-        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false) :
+        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false,
+        T *contactAngleRelaxation_ = nullptr) :
         group(group_),
         lattice(&lattice_),
         dynamics(dynamics_),
@@ -2547,6 +2593,7 @@ public:
         surfaceTension(surfaceTension_),
         contactAngle(-1.0),
         contactAngleFunction(contactAngleFunction_),
+        contactAngleRelaxation(contactAngleRelaxation_),
         force(force_),
         fluidname(fluidname_),
         fsPrefix(fsPrefix_),
@@ -2572,7 +2619,8 @@ public:
         ContactAngleFunction contactAngleFunction_,
         Array<T, Descriptor<T>::ExternalField::sizeOfForce> force_,
         std::string fluidname_ = "fluid1", std::string fsPrefix_ = "",
-        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false) :
+        std::string rhoBarJprefix_ = "", bool hasImmersedWalls_ = false,
+        T *contactAngleRelaxation_ = nullptr) :
         group(group_),
         lattice(&lattice_),
         dynamics(dynamics_),
@@ -2580,6 +2628,7 @@ public:
         surfaceTension(surfaceTension_),
         contactAngle(-1.0),
         contactAngleFunction(contactAngleFunction_),
+        contactAngleRelaxation(contactAngleRelaxation_),
         force(force_),
         fluidname(fluidname_),
         fsPrefix(fsPrefix_),
@@ -2608,6 +2657,7 @@ public:
         surfaceTension(rhs.surfaceTension),
         contactAngle(rhs.contactAngle),
         contactAngleFunction(rhs.contactAngleFunction),
+        contactAngleRelaxation(rhs.contactAngleRelaxation),
         force(rhs.force),
         fluidname(rhs.fluidname),
         fsPrefix(rhs.fsPrefix),
@@ -2632,6 +2682,7 @@ public:
         std::swap(surfaceTension, rhs.surfaceTension);
         std::swap(contactAngle, rhs.contactAngle);
         std::swap(contactAngleFunction, rhs.contactAngleFunction);
+        std::swap(contactAngleRelaxation, rhs.contactAngleRelaxation);
         std::swap(force, rhs.force);
         std::swap(fluidname, rhs.fluidname);
         std::swap(fsPrefix, rhs.fsPrefix);
@@ -2819,11 +2870,13 @@ public:
         if (useSurfaceTension) {
             if (contactAngleFunction == 0) {
                 integrateProcessingFunctional(
-                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(contactAngle),
+                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(
+                        contactAngle, contactAngleRelaxation),
                     group.getBoundingBox(), freeSurfaceArgs, pl);
             } else {
                 integrateProcessingFunctional(
-                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(contactAngleFunction),
+                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(
+                        contactAngleFunction, contactAngleRelaxation),
                     group.getBoundingBox(), freeSurfaceArgs, pl);
             }
 
@@ -3039,11 +3092,13 @@ public:
         if (useSurfaceTension) {
             if (contactAngleFunction == 0) {
                 integrateProcessingFunctional(
-                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(contactAngle),
+                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(
+                        contactAngle, contactAngleRelaxation),
                     group.getBoundingBox(), freeSurfaceArgs, pl);
             } else {
                 integrateProcessingFunctional(
-                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(contactAngleFunction),
+                    new FreeSurfaceComputeCurvature3D<T, Descriptor>(
+                        contactAngleFunction, contactAngleRelaxation),
                     group.getBoundingBox(), freeSurfaceArgs, pl);
             }
 
@@ -3394,6 +3449,11 @@ public:
         return contactAngleFunction;
     }
 
+    T *getContactAngleRelaxation() const
+    {
+        return contactAngleRelaxation;
+    }
+
     Array<T, Descriptor<T>::ExternalField::sizeOfForce> const &getForce() const
     {
         return force;
@@ -3495,6 +3555,7 @@ private:
     bool incompressibleModel;
     T rhoDefault, surfaceTension, contactAngle;
     ContactAngleFunction contactAngleFunction;
+    T *contactAngleRelaxation;
     Array<T, Descriptor<T>::ExternalField::sizeOfForce> force;
     std::string fluidname, fsPrefix, rhoBarJprefix;
     bool hasImmersedWalls;
