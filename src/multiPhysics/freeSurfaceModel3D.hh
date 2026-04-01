@@ -1292,7 +1292,11 @@ void FreeSurfaceComputeCurvature3D<T, Descriptor>::processGenericBlocks(
                             Array<T, 3> normalEq =
                                 std::cos(thetaEq) * wallNormal + std::sin(thetaEq) * wallTangent;
                             T relaxation = contactAngleRelaxation ? *contactAngleRelaxation : (T)1;
-                            normal = normal + relaxation * (normalEq - normal);
+                            Array<T, 3> newNormal = normal + relaxation * (normalEq - normal);
+                            T normNewNormal = norm(newNormal);
+                            if (!util::isZero(normNewNormal)) {
+                                normal = newNormal / normNewNormal;
+                            }
 
                             // This is yet another way, that does not try to impose the equilibrium
                             // contact angle, but an extrapolation of it, taking under consideration
