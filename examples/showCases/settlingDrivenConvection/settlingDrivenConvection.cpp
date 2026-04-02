@@ -41,8 +41,7 @@ struct IniVolFracProcessor3D : public BoxProcessingFunctional3D_S<T> {
                     else
                         VolFrac = 0.02 * volfracField.get(iX, iY, iZ) + 0.99;
                     if (absoluteZ > 0.95 * (nz - 1))
-                        VolFrac = (0.02 * volfracField.get(iX, iY, iZ) + 0.99) * 0.5
-                                  * (1 - erf((absoluteZ - 0.98 * (nz - 1)) / 6));
+                        VolFrac = 0.;
                     volfracField.get(iX, iY, iZ) = VolFrac;
                 }
             }
@@ -230,6 +229,7 @@ int main(int argc, char *argv[])
     T nsOmega = parameters.getSolventOmega();
     T convers = parameters.getDeltaT() / parameters.getDeltaX();
     T mu = 1e-3;  // Dynamic viscosity
+    T alpha_x, alpha_y, alpha_z;
 
     plint envelopeWidth = 2;
     SparseBlockStructure3D blockStructure(createRegularDistribution3D(nx, ny, nz));
@@ -248,8 +248,7 @@ int main(int argc, char *argv[])
         defaultMultiBlockPolicy3D().getMultiScalarAccess<T>(), T());
 
     MultiScalarField3D<T> densityField(volfracField);
-    MultiScalarField3D<T> T_t(volfracField), T_tp1(volfracField), Q(volfracField),
-        v_sedimentation(volfracField);
+    MultiScalarField3D<T> T_t(volfracField), T_tp1(volfracField), Q(volfracField);
     MultiScalarField3D<T> volfracField_RK(volfracField), phi_1(volfracField), phi_2(volfracField),
         phi_n_adv(volfracField), phi_1_adv(volfracField), phi_2_adv(volfracField);
     MultiScalarField3D<T> D_t(densityField), D_tp1(densityField), Q_d(densityField);
@@ -260,6 +259,10 @@ int main(int argc, char *argv[])
         defaultMultiBlockPolicy3D().getBlockCommunicator(),
         defaultMultiBlockPolicy3D().getCombinedStatistics(),
         defaultMultiBlockPolicy3D().getMultiTensorAccess<T, 3>());
+
+    MultiTensorField3D<T, 3> v_sedimentation(velocity);
+
+    MultiScalarField3D<T> velX(volfracField), velY(volfracField), velZ(volfracField);
 
     Box3D bottom(0, nx - 1, 0, ny - 1, 0, 0);
     Box3D top(0, nx - 1, 0, ny - 1, nz - 1, nz - 1);
@@ -307,13 +310,15 @@ int main(int argc, char *argv[])
     plint saveIter = 0.05 / parameters.getDeltaT();
     plint saveIterVtk = 0.05 / parameters.getDeltaT();
 #ifndef PLB_REGRESSION
-    plint maxT = 20 / parameters.getDeltaT();
+    plint maxT = 0.5 / parameters.getDeltaT();
 #else
     plint maxT = 0.5 / parameters.getDeltaT();
 #endif
     util::ValueTracer<T> converge((T)1, (T)100, 1.0e-3);
     pcout << "Max Number of iterations: " << maxT << endl;
     pcout << "Number of saving iterations: " << saveIter << endl;
+
+    plb::copy(*multiply(volfracField, 1000.), volfracField_RK, volfracField.getBoundingBox());
     for (iT = 0; iT <= maxT; ++iT) {
         if (iT == (evalTime)) {
             T tEval = global::timer("simTime").stop();
@@ -346,6 +351,15 @@ int main(int argc, char *argv[])
 
         computeVelocity(nsLattice, velocity, nsLattice.getBoundingBox());
 
+        computeVelocityComponent(nsLattice, velX, nsLattice.getBoundingBox(), 0);
+        computeVelocityComponent(nsLattice, velY, nsLattice.getBoundingBox(), 1);
+        computeVelocityComponent(nsLattice, velZ, nsLattice.getBoundingBox(), 2);
+        T max_f = computeMax(*computeAbsoluteValue(velZ));
+        T max_sed = computeMax(*computeAbsoluteValue(*extractComponent(v_sedimentation, 2)));
+        alpha_x = computeMax(*computeAbsoluteValue(velX));
+        alpha_y = computeMax(*computeAbsoluteValue(velY));
+        alpha_z = max_f + max_sed;
+
         Actions3D cycle;
         plint D_t_ID = cycle.addBlock(D_t);
         plint D_tp1_ID = cycle.addBlock(D_tp1);
@@ -353,7 +367,6 @@ int main(int argc, char *argv[])
         plint velocity_ID = cycle.addBlock(velocity);
         plint Q_d_ID = cycle.addBlock(Q_d);
         plint T_t_ID = cycle.addBlock(T_t);
-        plint T_tp1_ID = cycle.addBlock(T_tp1);
         plint volfracField_ID = cycle.addBlock(volfracField);
         plint volfracField_RK_ID = cycle.addBlock(volfracField_RK);
         plint v_sedimentation_ID = cycle.addBlock(v_sedimentation);
@@ -387,81 +400,77 @@ int main(int argc, char *argv[])
         //////////////////////////////////////////////////////////////////////////////////////////////
         cycle.addProcessor(
             new ComputeSedimentationVelocity3D<T>(rhoP, Dp, convers, mu, g), densityField_ID,
-            volfracField_ID, v_sedimentation_ID, v_sedimentation.getBoundingBox());
+            v_sedimentation_ID, v_sedimentation.getBoundingBox());
         cycle.addCommunication(v_sedimentation_ID, modif::staticVariables);
         cycle.addProcessor(
-            new CopyConvertScalarFunctional3D<T, T>(), volfracField_ID, T_t_ID,
-            volfracField.getBoundingBox());
-        cycle.addCommunication(T_t_ID, modif::staticVariables);
+            new Tensor_A_plus_B_inplace_functional3D<T, 3>(), velocity_ID, v_sedimentation_ID,
+            velocity.getBoundingBox());
+        cycle.addCommunication(velocity_ID, modif::staticVariables);
         cycle.addProcessor(
-            new CopyConvertScalarFunctional3D<T, T>(), volfracField_ID, T_tp1_ID,
-            volfracField.getBoundingBox());
-        cycle.addCommunication(T_tp1_ID, modif::staticVariables);
+            new CopyConvertScalarFunctional3D<T, T>(), volfracField_RK_ID, T_t_ID,
+            volfracField_RK.getBoundingBox());
+        cycle.addCommunication(T_t_ID, modif::staticVariables);
         std::vector<plint> arg1;
         arg1.push_back(T_t_ID);
-        arg1.push_back(T_tp1_ID);
-        arg1.push_back(phi_n_adv_ID);
         arg1.push_back(velocity_ID);
+        arg1.push_back(phi_n_adv_ID);
         arg1.push_back(Q_ID);
-        arg1.push_back(v_sedimentation_ID);
         cycle.addProcessor(
-            new WENO3<T>(Di * parameters.getLatticeKappa(), eps, neumann, nx, ny, nz), arg1,
-            volfracField.getBoundingBox());
+            new WENO3<T>(
+                Di * parameters.getLatticeKappa(), eps, neumann, nx, ny, nz, alpha_x, alpha_y,
+                alpha_z),
+            arg1, volfracField.getBoundingBox());
         cycle.addCommunication(phi_n_adv_ID, modif::staticVariables);
         cycle.addProcessor(
-            new RK3Step1Functional3D<T>(), volfracField_ID, phi_n_adv_ID, phi_1_ID,
+            new RK3Step1Functional3D<T>(), volfracField_RK_ID, phi_n_adv_ID, phi_1_ID,
             volfracField.getBoundingBox());
         cycle.addCommunication(phi_1_ID, modif::staticVariables);
         cycle.addProcessor(
             new CopyConvertScalarFunctional3D<T, T>(), phi_1_ID, T_t_ID,
             volfracField.getBoundingBox());
         cycle.addCommunication(T_t_ID, modif::staticVariables);
-        cycle.addProcessor(
-            new CopyConvertScalarFunctional3D<T, T>(), phi_1_ID, T_tp1_ID,
-            volfracField.getBoundingBox());
-        cycle.addCommunication(T_tp1_ID, modif::staticVariables);
         std::vector<plint> arg2;
         arg2.push_back(T_t_ID);
-        arg2.push_back(T_tp1_ID);
-        arg2.push_back(phi_1_adv_ID);
         arg2.push_back(velocity_ID);
+        arg2.push_back(phi_1_adv_ID);
         arg2.push_back(Q_ID);
-        arg2.push_back(v_sedimentation_ID);
         cycle.addProcessor(
-            new WENO3<T>(Di * parameters.getLatticeKappa(), eps, neumann, nx, ny, nz), arg2,
-            volfracField.getBoundingBox());
+            new WENO3<T>(
+                Di * parameters.getLatticeKappa(), eps, neumann, nx, ny, nz, alpha_x, alpha_y,
+                alpha_z),
+            arg2, volfracField.getBoundingBox());
         cycle.addCommunication(phi_1_adv_ID, modif::staticVariables);
         cycle.addProcessor(
-            new RK3Step2Functional3D<T>(), volfracField_ID, phi_1_ID, phi_1_adv_ID, phi_2_ID,
+            new RK3Step2Functional3D<T>(), volfracField_RK_ID, phi_1_ID, phi_1_adv_ID, phi_2_ID,
             volfracField.getBoundingBox());
         cycle.addCommunication(phi_1_ID, modif::staticVariables);
         cycle.addProcessor(
             new CopyConvertScalarFunctional3D<T, T>(), phi_2_ID, T_t_ID,
             volfracField.getBoundingBox());
         cycle.addCommunication(T_t_ID, modif::staticVariables);
-        cycle.addProcessor(
-            new CopyConvertScalarFunctional3D<T, T>(), phi_2_ID, T_tp1_ID,
-            volfracField.getBoundingBox());
-        cycle.addCommunication(T_tp1_ID, modif::staticVariables);
         std::vector<plint> arg3;
         arg3.push_back(T_t_ID);
-        arg3.push_back(T_tp1_ID);
-        arg3.push_back(phi_2_adv_ID);
         arg3.push_back(velocity_ID);
+        arg3.push_back(phi_2_adv_ID);
         arg3.push_back(Q_ID);
-        arg3.push_back(v_sedimentation_ID);
         cycle.addProcessor(
-            new WENO3<T>(Di * parameters.getLatticeKappa(), eps, neumann, nx, ny, nz), arg3,
-            volfracField.getBoundingBox());
+            new WENO3<T>(
+                Di * parameters.getLatticeKappa(), eps, neumann, nx, ny, nz, alpha_x, alpha_y,
+                alpha_z),
+            arg3, volfracField.getBoundingBox());
         cycle.addCommunication(phi_2_adv_ID, modif::staticVariables);
         cycle.addProcessor(
-            new RK3Step3Functional3D<T>(), volfracField_ID, phi_2_ID, phi_2_adv_ID,
+            new RK3Step3Functional3D<T>(), volfracField_RK_ID, phi_2_ID, phi_2_adv_ID,
             volfracField_RK_ID, volfracField.getBoundingBox());
         cycle.addCommunication(volfracField_RK_ID, modif::staticVariables);
         cycle.addProcessor(
             new CopyConvertScalarFunctional3D<T, T>(), volfracField_RK_ID, volfracField_ID,
             volfracField.getBoundingBox());
         cycle.addCommunication(volfracField_ID, modif::staticVariables);
+        cycle.addProcessor(
+            new A_dividedBy_alpha_inplace_functional3D<T>(1000.), volfracField_ID,
+            volfracField.getBoundingBox());
+        cycle.addCommunication(T_t_ID, modif::staticVariables);
 
         cycle.execute();
     }
