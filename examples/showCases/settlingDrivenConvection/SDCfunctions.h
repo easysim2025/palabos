@@ -349,27 +349,21 @@ void ComputeSedimentationVelocity3D<T>::processGenericBlocks(
     Box3D domain, std::vector<AtomicBlock3D *> atomicBlocks)
 {
     // typedef DensityDescriptor<T> D;
-    PLB_PRECONDITION(atomicBlocks.size() == 3);
+    PLB_PRECONDITION(atomicBlocks.size() == 2);
     ScalarField3D<T> *densityField = dynamic_cast<ScalarField3D<T> *>(atomicBlocks[0]);
-    ScalarField3D<T> *volfracField = dynamic_cast<ScalarField3D<T> *>(atomicBlocks[1]);
-    ScalarField3D<T> *v_sed = dynamic_cast<ScalarField3D<T> *>(atomicBlocks[2]);
+    TensorField3D<T, 3> *v_sed = dynamic_cast<TensorField3D<T, 3> *>(atomicBlocks[1]);
 
-    Dot3D offset1 = computeRelativeDisplacement(*densityField, *volfracField);
-    Dot3D offset2 = computeRelativeDisplacement(*densityField, *v_sed);
+    Dot3D offset1 = computeRelativeDisplacement(*densityField, *v_sed);
 
     for (plint iX = domain.x0; iX <= domain.x1; ++iX) {
         for (plint iY = domain.y0; iY <= domain.y1; ++iY) {
             for (plint iZ = domain.z0; iZ <= domain.z1; ++iZ) {
                 T dens = densityField->get(iX, iY, iZ);
-                T localvolfrac = volfracField->get(iX + offset1.x, iY + offset1.y, iZ + offset1.z);
-                T vel_sed;
+                Array<T, 3> vel_sed = {0., 0., 0.};
 
-                if (localvolfrac > 0)
-                    vel_sed = -convers * (0.5 * Dp * Dp * g * (rhoP - dens)) / (9 * mu);
-                else
-                    vel_sed = 0;
+                vel_sed[2] = -convers * (0.5 * Dp * Dp * g * (rhoP - dens)) / (9 * mu);
 
-                v_sed->get(iX + offset2.x, iY + offset2.y, iZ + offset2.z) = vel_sed;
+                v_sed->get(iX + offset1.x, iY + offset1.y, iZ + offset1.z) = vel_sed;
             }
         }
     }
@@ -386,8 +380,7 @@ void ComputeSedimentationVelocity3D<T>::getTypeOfModification(
     std::vector<modif::ModifT> &modified) const
 {
     modified[0] = modif::nothing;
-    modified[1] = modif::nothing;
-    modified[2] = modif::staticVariables;
+    modified[1] = modif::staticVariables;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////
