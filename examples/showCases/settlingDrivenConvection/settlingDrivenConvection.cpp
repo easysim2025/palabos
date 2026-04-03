@@ -229,7 +229,6 @@ int main(int argc, char *argv[])
     T nsOmega = parameters.getSolventOmega();
     T convers = parameters.getDeltaT() / parameters.getDeltaX();
     T mu = 1e-3;  // Dynamic viscosity
-    T alpha_x, alpha_y, alpha_z;
 
     plint envelopeWidth = 2;
     SparseBlockStructure3D blockStructure(createRegularDistribution3D(nx, ny, nz));
@@ -310,7 +309,7 @@ int main(int argc, char *argv[])
     plint saveIter = 0.05 / parameters.getDeltaT();
     plint saveIterVtk = 0.05 / parameters.getDeltaT();
 #ifndef PLB_REGRESSION
-    plint maxT = 0.5 / parameters.getDeltaT();
+    plint maxT = 20 / parameters.getDeltaT();
 #else
     plint maxT = 0.5 / parameters.getDeltaT();
 #endif
@@ -356,9 +355,9 @@ int main(int argc, char *argv[])
         computeVelocityComponent(nsLattice, velZ, nsLattice.getBoundingBox(), 2);
         T max_f = computeMax(*computeAbsoluteValue(velZ));
         T max_sed = computeMax(*computeAbsoluteValue(*extractComponent(v_sedimentation, 2)));
-        alpha_x = computeMax(*computeAbsoluteValue(velX));
-        alpha_y = computeMax(*computeAbsoluteValue(velY));
-        alpha_z = max_f + max_sed;
+        T alpha_x = computeMax(*computeAbsoluteValue(velX));
+        T alpha_y = computeMax(*computeAbsoluteValue(velY));
+        T alpha_z = max_f + max_sed;
 
         Actions3D cycle;
         plint D_t_ID = cycle.addBlock(D_t);

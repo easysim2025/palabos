@@ -2245,23 +2245,23 @@ void WENO3<T>::processGenericBlocks(Box3D domain, std::vector<AtomicBlock3D *> f
                 T fn_im1 = half * ((nbVelx_im1)*scalar_im1 - alpha_x * scalar_im1);
                 T fn_ip2 = half * ((nbVelx_ip2)*scalar_ip2 - alpha_x * scalar_ip2);
 
-                T beta1 = (fp_ip1 - fp_i) * (fp_ip1 - fp_i);
-                T beta2 = (fp_i - fp_im1) * (fp_i - fp_im1);
-                T beta3 = (fn_ip1 - fn_i) * (fn_ip1 - fn_i);
-                T beta4 = (fn_ip1 - fn_ip2) * (fn_ip1 - fn_ip2);
-                T beta5 = (fp_i - fp_im1) * (fp_i - fp_im1);
-                T beta6 = (fp_im1 - fp_im2) * (fp_im1 - fp_im2);
-                T beta7 = (fn_i - fn_im1) * (fn_i - fn_im1);
-                T beta8 = (fn_i - fn_ip1) * (fn_i - fn_ip1);
+                T beta1 = util::sqr(fp_ip1 - fp_i);
+                T beta2 = util::sqr(fp_i - fp_im1);
+                T beta3 = util::sqr(fn_ip1 - fn_i);
+                T beta4 = util::sqr(fn_ip1 - fn_ip2);
+                T beta5 = util::sqr(fp_i - fp_im1);
+                T beta6 = util::sqr(fp_im1 - fp_im2);
+                T beta7 = util::sqr(fn_i - fn_im1);
+                T beta8 = util::sqr(fn_i - fn_ip1);
 
-                T w1_t = two_third / ((eps + beta1) * (eps + beta1));
-                T w2_t = one_third / ((eps + beta2) * (eps + beta2));
-                T w3_t = two_third / ((eps + beta3) * (eps + beta3));
-                T w4_t = one_third / ((eps + beta4) * (eps + beta4));
-                T w5_t = two_third / ((eps + beta5) * (eps + beta5));
-                T w6_t = one_third / ((eps + beta6) * (eps + beta6));
-                T w7_t = two_third / ((eps + beta7) * (eps + beta7));
-                T w8_t = one_third / ((eps + beta8) * (eps + beta8));
+                T w1_t = two_third / (util::sqr(eps + beta1));
+                T w2_t = one_third / (util::sqr(eps + beta2));
+                T w3_t = two_third / (util::sqr(eps + beta3));
+                T w4_t = one_third / (util::sqr(eps + beta4));
+                T w5_t = two_third / (util::sqr(eps + beta5));
+                T w6_t = one_third / (util::sqr(eps + beta6));
+                T w7_t = two_third / (util::sqr(eps + beta7));
+                T w8_t = one_third / (util::sqr(eps + beta8));
 
                 T w1 = w1_t / (w1_t + w2_t);
                 T w2 = w2_t / (w1_t + w2_t);
@@ -2314,23 +2314,23 @@ void WENO3<T>::processGenericBlocks(Box3D domain, std::vector<AtomicBlock3D *> f
                 T gn_im1 = half * ((nbVely_im1)*scalar_im1 - alpha_y * scalar_im1);
                 T gn_ip2 = half * ((nbVely_ip2)*scalar_ip2 - alpha_y * scalar_ip2);
 
-                beta1 = (gp_ip1 - gp_i) * (gp_ip1 - gp_i);
-                beta2 = (gp_i - gp_im1) * (gp_i - gp_im1);
-                beta3 = (gn_ip1 - gn_i) * (gn_ip1 - gn_i);
-                beta4 = (gn_ip1 - gn_ip2) * (gn_ip1 - gn_ip2);
-                beta5 = (gp_i - gp_im1) * (gp_i - gp_im1);
-                beta6 = (gp_im1 - gp_im2) * (gp_im1 - gp_im2);
-                beta7 = (gn_i - gn_im1) * (gn_i - gn_im1);
-                beta8 = (gn_i - gn_ip1) * (gn_i - gn_ip1);
+                beta1 = util::sqr(gp_ip1 - gp_i);
+                beta2 = util::sqr(gp_i - gp_im1);
+                beta3 = util::sqr(gn_ip1 - gn_i);
+                beta4 = util::sqr(gn_ip1 - gn_ip2);
+                beta5 = util::sqr(gp_i - gp_im1);
+                beta6 = util::sqr(gp_im1 - gp_im2);
+                beta7 = util::sqr(gn_i - gn_im1);
+                beta8 = util::sqr(gn_i - gn_ip1);
 
-                w1_t = two_third / ((eps + beta1) * (eps + beta1));
-                w2_t = one_third / ((eps + beta2) * (eps + beta2));
-                w3_t = two_third / ((eps + beta3) * (eps + beta3));
-                w4_t = one_third / ((eps + beta4) * (eps + beta4));
-                w5_t = two_third / ((eps + beta5) * (eps + beta5));
-                w6_t = one_third / ((eps + beta6) * (eps + beta6));
-                w7_t = two_third / ((eps + beta7) * (eps + beta7));
-                w8_t = one_third / ((eps + beta8) * (eps + beta8));
+                w1_t = two_third / (util::sqr(eps + beta1));
+                w2_t = one_third / (util::sqr(eps + beta2));
+                w3_t = two_third / (util::sqr(eps + beta3));
+                w4_t = one_third / (util::sqr(eps + beta4));
+                w5_t = two_third / (util::sqr(eps + beta5));
+                w6_t = one_third / (util::sqr(eps + beta6));
+                w7_t = two_third / (util::sqr(eps + beta7));
+                w8_t = one_third / (util::sqr(eps + beta8));
 
                 w1 = w1_t / (w1_t + w2_t);
                 w2 = w2_t / (w1_t + w2_t);
@@ -2381,23 +2381,23 @@ void WENO3<T>::processGenericBlocks(Box3D domain, std::vector<AtomicBlock3D *> f
                 T hn_im1 = half * ((nbVelz_im1)*scalar_im1 - alpha_z * scalar_im1);
                 T hn_ip2 = half * ((nbVelz_ip2)*scalar_ip2 - alpha_z * scalar_ip2);
 
-                beta1 = (hp_ip1 - hp_i) * (hp_ip1 - hp_i);
-                beta2 = (hp_i - hp_im1) * (hp_i - hp_im1);
-                beta3 = (hn_ip1 - hn_i) * (hn_ip1 - hn_i);
-                beta4 = (hn_ip1 - hn_ip2) * (hn_ip1 - hn_ip2);
-                beta5 = (hp_i - hp_im1) * (hp_i - hp_im1);
-                beta6 = (hp_im1 - hp_im2) * (hp_im1 - hp_im2);
-                beta7 = (hn_i - hn_im1) * (hn_i - hn_im1);
-                beta8 = (hn_i - hn_ip1) * (hn_i - hn_ip1);
+                beta1 = util::sqr(hp_ip1 - hp_i);
+                beta2 = util::sqr(hp_i - hp_im1);
+                beta3 = util::sqr(hn_ip1 - hn_i);
+                beta4 = util::sqr(hn_ip1 - hn_ip2);
+                beta5 = util::sqr(hp_i - hp_im1);
+                beta6 = util::sqr(hp_im1 - hp_im2);
+                beta7 = util::sqr(hn_i - hn_im1);
+                beta8 = util::sqr(hn_i - hn_ip1);
 
-                w1_t = two_third / ((eps + beta1) * (eps + beta1));
-                w2_t = one_third / ((eps + beta2) * (eps + beta2));
-                w3_t = two_third / ((eps + beta3) * (eps + beta3));
-                w4_t = one_third / ((eps + beta4) * (eps + beta4));
-                w5_t = two_third / ((eps + beta5) * (eps + beta5));
-                w6_t = one_third / ((eps + beta6) * (eps + beta6));
-                w7_t = two_third / ((eps + beta7) * (eps + beta7));
-                w8_t = one_third / ((eps + beta8) * (eps + beta8));
+                w1_t = two_third / (util::sqr(eps + beta1));
+                w2_t = one_third / (util::sqr(eps + beta2));
+                w3_t = two_third / (util::sqr(eps + beta3));
+                w4_t = one_third / (util::sqr(eps + beta4));
+                w5_t = two_third / (util::sqr(eps + beta5));
+                w6_t = one_third / (util::sqr(eps + beta6));
+                w7_t = two_third / (util::sqr(eps + beta7));
+                w8_t = one_third / (util::sqr(eps + beta8));
 
                 w1 = w1_t / (w1_t + w2_t);
                 w2 = w2_t / (w1_t + w2_t);
