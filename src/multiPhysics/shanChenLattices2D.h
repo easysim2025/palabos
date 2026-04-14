@@ -78,6 +78,27 @@ struct DensityMomentumForceExternals2D {
     static const int sizeOfForce = 2;
 };
 
+/// Density, Momentum, Force, grayscale solidFraction and adhesion solidFraction as external scalars
+struct DensityMomentumForceSolidFractionExternals2D {
+    static const int numScalars = 7;
+    static const int numSpecies = 5;
+
+    static const int densityBeginsAt = 0;
+    static const int sizeOfDensity = 1;
+
+    static const int momentumBeginsAt = 1;
+    static const int sizeOfMomentum = 2;
+
+    static const int forceBeginsAt = 3;
+    static const int sizeOfForce = 2;
+
+    static const int grayscaleSolidFractionBeginsAt = 5;
+    static const int sizeOfGrayscaleSolidFraction = 1;
+
+    static const int solidPhaseTypeBeginsAt = 6;
+    static const int sizeOfSolidPhaseType = 1;
+};
+
 struct ShanChenExternalBase2D {
     typedef DensityMomentumNoForceExternals2D ExternalField;
 };
@@ -105,6 +126,21 @@ struct ForcedShanChenD2Q9Descriptor :
 
 template <typename T>
 const char ForcedShanChenD2Q9Descriptor<T>::name[] = "ForcedShanChenD2Q9";
+
+struct ForcedShanChenSolidFractionExternalBase2D {
+    typedef DensityMomentumForceSolidFractionExternals2D ExternalField;
+};
+
+/// D2Q9 lattice for homogenized Shan-Chen model with force
+template <typename T>
+struct GrayscaleForcedShanChenD2Q9Descriptor :
+    public D2Q9DescriptorBase<T>,
+    public ForcedShanChenSolidFractionExternalBase2D {
+    static const char name[];
+};
+
+template <typename T>
+const char GrayscaleForcedShanChenD2Q9Descriptor<T>::name[] = "GrayscaleForcedShanChenD2Q9";
 
 }  // namespace descriptors
 

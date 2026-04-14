@@ -55,7 +55,7 @@ ShanChenMultiComponentProcessor2D<T, Descriptor>::ShanChenMultiComponentProcesso
 
 template <typename T, template <typename U> class Descriptor>
 ShanChenMultiComponentProcessor2D<T, Descriptor>::ShanChenMultiComponentProcessor2D(
-    std::vector<std::vector<T> > const &speciesG_) :
+    std::vector<std::vector<T>> const &speciesG_) :
     G((T)0)
 {
     pluint numSpecies = speciesG_.size();
@@ -77,7 +77,7 @@ ShanChenMultiComponentProcessor2D<T, Descriptor>::ShanChenMultiComponentProcesso
 
 template <typename T, template <typename U> class Descriptor>
 ShanChenMultiComponentProcessor2D<T, Descriptor>::ShanChenMultiComponentProcessor2D(
-    std::vector<std::vector<T> > const &speciesG_, std::vector<T> const &imposedOmega_) :
+    std::vector<std::vector<T>> const &speciesG_, std::vector<T> const &imposedOmega_) :
     G((T)0), imposedOmega(imposedOmega_)
 {
     pluint numSpecies = speciesG_.size();
@@ -131,7 +131,7 @@ void ShanChenMultiComponentProcessor2D<T, Descriptor>::process(
     // Temporary variable for the common velocity.
     Array<T, Descriptor<T>::d> uTot;
     // Temporary variable for the interaction potential.
-    std::vector<Array<T, D::d> > rhoContribution(numSpecies);
+    std::vector<Array<T, D::d>> rhoContribution(numSpecies);
 
     // If omega is constant and imposed by the user, copy its value to
     //   the vector "omega", and compute the inverse.
@@ -348,6 +348,261 @@ void ShanChenSingleComponentProcessor2D<T, Descriptor>::process(
                 momentum[iD] += (T)1 / cell.getDynamics().getOmega() * forceContribution;
             }
         }
+    }
+}
+
+/* *************** GrayscaleAdhesionShanChenMultiComponentProcessor2D ***************** */
+
+template <typename T, template <typename U> class Descriptor>
+GrayscaleAdhesionShanChenMultiComponentProcessor2D<T, Descriptor>::
+    GrayscaleAdhesionShanChenMultiComponentProcessor2D(T G_, std::vector<T> const &speciesGads_) :
+    G(G_)
+{
+    pluint numSpecies = 2;
+    pluint numComp = speciesGads_.size() / numSpecies + 1;
+    speciesGads.resize(numSpecies * numComp);
+    speciesGads[0] = 0.0;
+    speciesGads[numComp] = 0.0;
+    for (pluint iSpecies = 0; iSpecies < numSpecies; iSpecies++) {
+        for (pluint jSpecies = 1; jSpecies < numComp; jSpecies++) {
+            speciesGads[iSpecies * numComp + jSpecies] =
+                speciesGads_[iSpecies * (numComp - 1) + jSpecies - 1];
+        }
+    }
+}
+
+template <typename T, template <typename U> class Descriptor>
+GrayscaleAdhesionShanChenMultiComponentProcessor2D<T, Descriptor>::
+    GrayscaleAdhesionShanChenMultiComponentProcessor2D(
+        std::vector<std::vector<T>> const &speciesG_, std::vector<T> const &speciesGads_) :
+    G((T)0)
+{
+    pluint numSpecies = speciesG_.size();
+    // Although speciesG_ has a 2D "matrix structure", speciesG has a 1D "array structure".
+    speciesG.resize(numSpecies * numSpecies);
+    for (pluint iSpecies = 0; iSpecies < numSpecies; iSpecies++) {
+        PLB_ASSERT(speciesG_[iSpecies].size() == numSpecies);
+        for (pluint jSpecies = 0; jSpecies < numSpecies; jSpecies++) {
+            speciesG[iSpecies * numSpecies + jSpecies] = speciesG_[iSpecies][jSpecies];
+        }
+    }
+
+    pluint numComp = speciesGads_.size() / numSpecies + 1;
+    speciesGads.resize(numSpecies * numComp);
+    speciesGads[0] = 0.0;
+    speciesGads[numComp] = 0.0;
+    for (pluint iSpecies = 0; iSpecies < numSpecies; iSpecies++) {
+        for (pluint jSpecies = 1; jSpecies < numComp; jSpecies++) {
+            speciesGads[iSpecies * numComp + jSpecies] =
+                speciesGads_[iSpecies * (numComp - 1) + jSpecies - 1];
+        }
+    }
+}
+
+template <typename T, template <typename U> class Descriptor>
+GrayscaleAdhesionShanChenMultiComponentProcessor2D<T, Descriptor>::
+    GrayscaleAdhesionShanChenMultiComponentProcessor2D(
+        T G_, std::vector<T> const &speciesGads_, std::vector<T> const &imposedOmega_) :
+    G(G_), imposedOmega(imposedOmega_)
+{
+    pluint numSpecies = 2;
+    pluint numComp = speciesGads_.size() / numSpecies + 1;
+    speciesGads.resize(numSpecies * numComp);
+    speciesGads[0] = 0.0;
+    speciesGads[numComp] = 0.0;
+    for (pluint iSpecies = 0; iSpecies < numSpecies; iSpecies++) {
+        for (pluint jSpecies = 1; jSpecies < numComp; jSpecies++) {
+            speciesGads[iSpecies * numComp + jSpecies] =
+                speciesGads_[iSpecies * (numComp - 1) + jSpecies - 1];
+        }
+    }
+}
+
+template <typename T, template <typename U> class Descriptor>
+GrayscaleAdhesionShanChenMultiComponentProcessor2D<T, Descriptor>::
+    GrayscaleAdhesionShanChenMultiComponentProcessor2D(
+        std::vector<std::vector<T>> const &speciesG_, std::vector<T> const &speciesGads_,
+        std::vector<T> const &imposedOmega_) :
+    G((T)0), imposedOmega(imposedOmega_)
+{
+    pluint numSpecies = speciesG_.size();
+    // Although speciesG_ has a 2D "matrix structure", speciesG has a 1D "array structure".
+    speciesG.resize(numSpecies * numSpecies);
+    for (pluint iSpecies = 0; iSpecies < numSpecies; iSpecies++) {
+        PLB_ASSERT(speciesG_[iSpecies].size() == numSpecies);
+        for (pluint jSpecies = 0; jSpecies < numSpecies; jSpecies++) {
+            speciesG[iSpecies * numSpecies + jSpecies] = speciesG_[iSpecies][jSpecies];
+        }
+    }
+
+    pluint numComp = speciesGads_.size() / numSpecies + 1;
+    speciesGads.resize(numSpecies * numComp);
+    speciesGads[0] = 0.0;
+    speciesGads[numComp] = 0.0;
+    for (pluint iSpecies = 0; iSpecies < numSpecies; iSpecies++) {
+        for (pluint jSpecies = 1; jSpecies < numComp; jSpecies++) {
+            speciesGads[iSpecies * numComp + jSpecies] =
+                speciesGads_[iSpecies * (numComp - 1) + jSpecies - 1];
+        }
+    }
+}
+
+template <typename T, template <typename U> class Descriptor>
+void GrayscaleAdhesionShanChenMultiComponentProcessor2D<T, Descriptor>::process(
+    Box2D domain, std::vector<BlockLattice2D<T, Descriptor> *> lattices)
+{
+    // Number of species (or components) which are coupled in this Shan/Chen multi-component fluid.
+    plint numSpecies = (plint)lattices.size();
+    // Short-hand notation for the lattice descriptor
+    typedef Descriptor<T> D;
+    // Handle to external scalars
+    enum {
+        densityOffset = D::ExternalField::densityBeginsAt,
+        momentumOffset = D::ExternalField::momentumBeginsAt,
+        grayscaleSolidFractionOffset = D::ExternalField::grayscaleSolidFractionBeginsAt
+    };
+
+    // Compute per-lattice density  and momentum on every site and on each
+    //   lattice, and store result in external scalars;  envelope cells are included,
+    //   because they are needed to compute the interaction potential in the following.
+    //   Note that the per-lattice value of the momentum is stored temporarily only, as
+    //   it is corrected later on, based on the common fluid velocity.
+    for (plint iSpecies = 0; iSpecies < numSpecies; ++iSpecies) {
+        for (plint iX = domain.x0 - 1; iX <= domain.x1 + 1; ++iX) {
+            for (plint iY = domain.y0 - 1; iY <= domain.y1 + 1; ++iY) {
+                // Get "intelligent" value of density through cell object, to account
+                //   for the fact that the density value can be user-defined, for example
+                //   on boundaries.
+                Cell<T, Descriptor> &cell = lattices[iSpecies]->get(iX, iY);
+                Array<T, Descriptor<T>::d> j;
+                T rhoBar;
+                cell.getDynamics().computeRhoBarJ(cell, rhoBar, j);
+                *cell.getExternal(densityOffset) = Descriptor<T>::fullRho(rhoBar);
+                j.to_cArray(cell.getExternal(momentumOffset));
+            }
+        }
+    }
+
+    // Temporary variable for the relaxation parameters omega.
+    std::vector<T> omega(numSpecies), invOmega(numSpecies);
+    // Temporary variable for the common velocity.
+    Array<T, Descriptor<T>::d> uTot;
+    // Temporary variable for the barycentric velocity.
+    Array<T, Descriptor<T>::d> uBary;
+    // Temporary variable for the interaction potential.
+    std::vector<Array<T, D::d>> rhoContributionInteraction(numSpecies);
+    // Temporary variable for the adhesion potential.
+    std::vector<Array<T, D::d>> rhoContributionAdhesionGads(numSpecies);
+
+    // If omega is constant and imposed by the user, copy its value to
+    //   the vector "omega", and compute the inverse.
+    if (!imposedOmega.empty()) {
+        PLB_ASSERT((plint)imposedOmega.size() == numSpecies);
+        omega = imposedOmega;
+        for (plint iOmega = 0; iOmega < numSpecies; ++iOmega) {
+            invOmega[iOmega] = (T)1 / omega[iOmega];
+        }
+    }
+
+    if (speciesG.empty()) {
+        speciesG.resize(numSpecies * numSpecies, G);
+    }
+
+    // Compute the interaction force between the species, and store it by
+    //   means of a velocity correction in the external velocity field.
+    for (plint iX = domain.x0; iX <= domain.x1; ++iX) {
+        for (plint iY = domain.y0; iY <= domain.y1; ++iY) {
+            // Computation of the common density over all populations, weighted by
+            //   the relaxation parameters omega.
+            T weightedDensity = T();
+            T unweightedDensity = T();
+            for (plint iSpecies = 0; iSpecies < numSpecies; ++iSpecies) {
+                Cell<T, Descriptor> const &cell = lattices[iSpecies]->get(iX, iY);
+                // Take this opportunity to read omega from the cell, unless the value
+                //   of omega is constant and imposed by the user.
+                if (imposedOmega.empty()) {
+                    omega[iSpecies] = cell.getDynamics().getOmega();
+                    invOmega[iSpecies] = (T)1 / omega[iSpecies];
+                }
+                weightedDensity += omega[iSpecies] * (*cell.getExternal(densityOffset));
+                unweightedDensity += (*cell.getExternal(densityOffset));
+            }
+            // Computation of the common velocity (shared among all populations) and the barycentric
+            // (macroscopic) velocity.
+            for (int iD = 0; iD < Descriptor<T>::d; ++iD) {
+                uTot[iD] = T();
+                uBary[iD] = T();
+                for (plint iSpecies = 0; iSpecies < numSpecies; ++iSpecies) {
+                    T *momentum = lattices[iSpecies]->get(iX, iY).getExternal(momentumOffset);
+                    uTot[iD] += momentum[iD] * omega[iSpecies];
+                    uBary[iD] += momentum[iD];
+                }
+                uTot[iD] /= weightedDensity;
+                uBary[iD] /= unweightedDensity;
+            }
+
+            // Computation of the interaction and adhesion potential.
+            for (plint iSpecies = 0; iSpecies < numSpecies; ++iSpecies) {
+                multiPhaseGrayscaleAdhesionTemplates2D<T, Descriptor>::
+                    shanChenGrayscaleInteractionAdhesion(
+                        *lattices[iSpecies], rhoContributionInteraction[iSpecies],
+                        rhoContributionAdhesionGads[iSpecies], speciesGads, iSpecies,
+                        speciesGads.size() / numSpecies, iX, iY);
+            }
+
+            // Computation and storage of the equilibrium velocity, consisting
+            //   of uTot plus the momentum difference due to interaction
+            //   potential and external force
+            std::vector<std::vector<T>> uBaryForceContribution(
+                numSpecies, std::vector<T>(D::d, T()));
+            for (plint iSpecies = 0; iSpecies < numSpecies; ++iSpecies) {
+                Cell<T, Descriptor> &cell = lattices[iSpecies]->get(iX, iY);
+                T *momentum = cell.getExternal(momentumOffset);
+                for (int iD = 0; iD < D::d; ++iD) {
+                    momentum[iD] = uTot[iD];
+                    // Initialize force contribution with force from external fields if there
+                    //   is any, or with zero otherwise.
+                    T forceContribution = getExternalForceComponent(cell, iD);
+                    // Then, add a contribution from the interaction potential of all other species.
+                    for (plint iPartnerSpecies = 0; iPartnerSpecies < numSpecies; ++iPartnerSpecies)
+                    {
+                        if (iPartnerSpecies != iSpecies) {
+                            forceContribution -= speciesG[iSpecies * numSpecies + iPartnerSpecies]
+                                                 * rhoContributionInteraction[iPartnerSpecies][iD];
+                        }
+                    }
+
+                    // Then, add a contribution from the adhesion potential for the central species.
+                    forceContribution -= rhoContributionAdhesionGads[iSpecies][iD];
+                    // Total force (= force density * density) per species
+                    uBaryForceContribution[iSpecies][iD] =
+                        *cell.getExternal(densityOffset) * forceContribution;
+
+                    // Then, change contribution by the solid fraction of the central species.
+                    momentum[iD] += invOmega[iSpecies] * forceContribution;
+
+                    // Multiply by rho to convert from velocity to momentum.
+                    momentum[iD] *= *cell.getExternal(densityOffset);
+                }
+            }
+        }
+    }
+}
+
+template <typename T, template <typename U> class Descriptor>
+GrayscaleAdhesionShanChenMultiComponentProcessor2D<T, Descriptor>
+    *GrayscaleAdhesionShanChenMultiComponentProcessor2D<T, Descriptor>::clone() const
+{
+    return new GrayscaleAdhesionShanChenMultiComponentProcessor2D<T, Descriptor>(*this);
+}
+
+template <typename T, template <typename U> class Descriptor>
+void GrayscaleAdhesionShanChenMultiComponentProcessor2D<T, Descriptor>::getTypeOfModification(
+    std::vector<modif::ModifT> &modified) const
+{
+    // All blocks are modified by the Shan/Chen processor.
+    for (pluint iBlock = 0; iBlock < modified.size(); ++iBlock) {
+        modified[iBlock] = modif::staticVariables;
     }
 }
 

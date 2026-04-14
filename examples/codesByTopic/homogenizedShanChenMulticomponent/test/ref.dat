@@ -1,0 +1,32 @@
+Reading inputs from xml file 
+ Started main loop! 
+10: Average rho fluid one = 0.0880005
+Minimum density: 0.0437099
+Maximum density: 2
+20: Average rho fluid one = 0.0890128
+Minimum density: 0.0464178
+Maximum density: 2
+30: Average rho fluid one = 0.0897181
+Minimum density: 0.0492177
+Maximum density: 2
+40: Average rho fluid one = 0.0902823
+Minimum density: 0.0501381
+Maximum density: 2
+50: Average rho fluid one = 0.0907622
+Minimum density: 0.0513771
+Maximum density: 2
+60: Average rho fluid one = 0.0911859
+Minimum density: 0.0525345
+Maximum density: 2
+70: Average rho fluid one = 0.0915708
+Minimum density: 0.0530347
+Maximum density: 2
+80: Average rho fluid one = 0.0919277
+Minimum density: 0.0535873
+Maximum density: 2
+90: Average rho fluid one = 0.0922616
+Minimum density: 0.0541588
+Maximum density: 2
+100: Average rho fluid one = 0.0925765
+Minimum density: 0.0546658
+Maximum density: 2

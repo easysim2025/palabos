@@ -168,6 +168,36 @@ std::unique_ptr<MultiScalarField3D<T> > computeMultiPhaseScalar(
     std::vector<MultiBlockLattice3D<T, Descriptor> *> lattices, MultiScalarField3D<int> &tags,
     std::vector<T> const &scalarValues, int nonSolidTag, Box3D const &domain);
 
+/// Grayscale Shan-Chen coupling for multi-component flow with adhesion with or without external
+/// force
+template <typename T, template <typename U> class Descriptor>
+class GrayscaleAdhesionShanChenMultiComponentProcessor3D :
+    public LatticeBoxProcessingFunctional3D<T, Descriptor> {
+public:
+    /// With these constructors, space- and time-dependent values of the
+    ///   relaxation parameters omega and solidFraction are accounted for.
+    GrayscaleAdhesionShanChenMultiComponentProcessor3D(T G_, std::vector<T> const &speciesGads_);
+    GrayscaleAdhesionShanChenMultiComponentProcessor3D(
+        std::vector<std::vector<T> > const &speciesG_, std::vector<T> const &speciesGads_);
+    /// With these constructors, the values of the relaxation parameters omega
+    ///   are taken to be species-dependent, but not space- or time-
+    ///   dependent. Their value is imposed in the constructor.
+    GrayscaleAdhesionShanChenMultiComponentProcessor3D(
+        T G_, std::vector<T> const &speciesGads_, std::vector<T> const &imposedOmega_);
+    GrayscaleAdhesionShanChenMultiComponentProcessor3D(
+        std::vector<std::vector<T> > const &speciesG_, std::vector<T> const &speciesGads_,
+        std::vector<T> const &imposedOmega_);
+    virtual void process(Box3D domain, std::vector<BlockLattice3D<T, Descriptor> *> lattices);
+    virtual GrayscaleAdhesionShanChenMultiComponentProcessor3D<T, Descriptor> *clone() const;
+    virtual void getTypeOfModification(std::vector<modif::ModifT> &modified) const;
+
+private:
+    T G;
+    std::vector<T> speciesG;
+    std::vector<T> speciesGads;
+    std::vector<T> imposedOmega;
+};
+
 }  // namespace plb
 
 #endif  // SHAN_CHEN_PROCESSOR_3D_H

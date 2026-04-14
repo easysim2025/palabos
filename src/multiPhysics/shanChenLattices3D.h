@@ -78,6 +78,27 @@ struct DensityMomentumForceExternals3D {
     static constexpr int sizeOfForce = 3;
 };
 
+/// Density, Momentum, Force and solidFraction as external scalars
+struct DensityMomentumForceSolidFractionExternals3D {
+    static const int numScalars = 9;
+    static const int numSpecies = 5;
+
+    static const int densityBeginsAt = 0;
+    static const int sizeOfDensity = 1;
+
+    static const int momentumBeginsAt = 1;
+    static const int sizeOfMomentum = 3;
+
+    static const int forceBeginsAt = 4;
+    static const int sizeOfForce = 3;
+
+    static const int grayscaleSolidFractionBeginsAt = 7;
+    static const int sizeOfGrayscaleSolidFraction = 1;
+
+    static const int solidPhaseTypeBeginsAt = 8;
+    static const int sizeOfSolidPhaseType = 1;
+};
+
 struct ShanChenExternalBase3D {
     typedef DensityMomentumNoForceExternals3D ExternalField;
 };
@@ -105,6 +126,20 @@ struct ForcedShanChenD3Q19Descriptor :
 
 template <typename T>
 const char ForcedShanChenD3Q19Descriptor<T>::name[] = "ForcedShanChenD3Q19";
+struct ForcedShanChenSolidFractionExternalBase3D {
+    typedef DensityMomentumForceSolidFractionExternals3D ExternalField;
+};
+
+/// D3Q19 lattice for grayscale Shan-Chen model with force
+template <typename T>
+struct GrayscaleForcedShanChenD3Q19Descriptor :
+    public D3Q19DescriptorBase<T>,
+    public ForcedShanChenSolidFractionExternalBase3D {
+    static const char name[];
+};
+
+template <typename T>
+const char GrayscaleForcedShanChenD3Q19Descriptor<T>::name[] = "GrayscaleForcedShanChenD3Q19";
 
 }  // namespace descriptors
 

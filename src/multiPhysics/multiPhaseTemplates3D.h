@@ -149,6 +149,213 @@ struct multiPhaseTemplates3D<T, descriptors::ForcedShanChenD3Q19Descriptor> {
     }
 };
 
+template <typename T, template <typename U> class Descriptor>
+struct multiPhaseGrayscaleAdhesionTemplates3D {
+    static void shanChenGrayscaleInteractionAdhesion(
+        BlockLattice3D<T, Descriptor> &lattice,
+        Array<T, Descriptor<T>::d> &rhoContributionInteraction,
+        Array<T, Descriptor<T>::d> &rhoContributionAdhesionGads, std::vector<T> const &speciesGads,
+        plint species, plint numComp, plint iX, plint iY, plint iZ)
+    {
+        enum {
+            densityOffset = Descriptor<T>::ExternalField::densityBeginsAt,
+            grayscaleSolidFractionOffset =
+                Descriptor<T>::ExternalField::grayscaleSolidFractionBeginsAt,
+            solidPhaseTypeOffset = Descriptor<T>::ExternalField::solidPhaseTypeBeginsAt
+        };
+
+        rhoContributionInteraction.resetToZero();
+        rhoContributionAdhesionGads.resetToZero();
+        for (plint iPop = 0; iPop < Descriptor<T>::q; ++iPop) {
+            plint nextX = iX + Descriptor<T>::c[iPop][0];
+            plint nextY = iY + Descriptor<T>::c[iPop][1];
+            plint nextZ = iZ + Descriptor<T>::c[iPop][2];
+            Cell<T, Descriptor> const &neighbourCell = lattice.get(nextX, nextY, nextZ);
+            T rho = *neighbourCell.getExternal(densityOffset);
+            T grayscaleSolidFraction = *neighbourCell.getExternal(grayscaleSolidFractionOffset);
+            plint solidPhaseType = (plint)*neighbourCell.getExternal(
+                solidPhaseTypeOffset);  // solidPhaseType: fluid = 0, solid phase= 1
+            for (int iD = 0; iD < Descriptor<T>::d; ++iD) {
+                rhoContributionInteraction[iD] +=
+                    Descriptor<T>::t[iPop] * rho * Descriptor<T>::c[iPop][iD];
+                rhoContributionAdhesionGads[iD] += speciesGads[species * numComp + solidPhaseType]
+                                                   * Descriptor<T>::t[iPop] * grayscaleSolidFraction
+                                                   * Descriptor<T>::c[iPop][iD];
+            }
+        }
+    }
+};
+
+template <typename T>
+struct multiPhaseGrayscaleAdhesionTemplates3D<
+    T, descriptors::GrayscaleForcedShanChenD3Q19Descriptor> {
+    typedef descriptors::GrayscaleForcedShanChenD3Q19Descriptor<T> D;
+
+    static void shanChenGrayscaleInteractionAdhesion(
+        BlockLattice3D<T, descriptors::GrayscaleForcedShanChenD3Q19Descriptor> &lattice,
+        Array<T, D::d> &rhoContributionInteraction, Array<T, D::d> &rhoContributionAdhesionGads,
+        std::vector<T> const &speciesGads, plint species, plint numComp, plint iX, plint iY,
+        plint iZ)
+    {
+        enum {
+            densityOffset = D::ExternalField::densityBeginsAt,
+            grayscaleSolidFractionOffset = D::ExternalField::grayscaleSolidFractionBeginsAt,
+            solidPhaseTypeOffset = D::ExternalField::solidPhaseTypeBeginsAt
+        };
+
+        T rho;
+        rho = *lattice.get(iX - 1, iY, iZ).getExternal(densityOffset);
+        rhoContributionInteraction[0] = -D::t[1] * rho;
+        rho = *lattice.get(iX, iY - 1, iZ).getExternal(densityOffset);
+        rhoContributionInteraction[1] = -D::t[2] * rho;
+        rho = *lattice.get(iX, iY, iZ - 1).getExternal(densityOffset);
+        rhoContributionInteraction[2] = -D::t[3] * rho;
+        rho = *lattice.get(iX - 1, iY - 1, iZ).getExternal(densityOffset);
+        rhoContributionInteraction[0] -= D::t[4] * rho;
+        rhoContributionInteraction[1] -= D::t[4] * rho;
+        rho = *lattice.get(iX - 1, iY + 1, iZ).getExternal(densityOffset);
+        rhoContributionInteraction[0] -= D::t[5] * rho;
+        rhoContributionInteraction[1] += D::t[5] * rho;
+        rho = *lattice.get(iX - 1, iY, iZ - 1).getExternal(densityOffset);
+        rhoContributionInteraction[0] -= D::t[6] * rho;
+        rhoContributionInteraction[2] -= D::t[6] * rho;
+        rho = *lattice.get(iX - 1, iY, iZ + 1).getExternal(densityOffset);
+        rhoContributionInteraction[0] -= D::t[7] * rho;
+        rhoContributionInteraction[2] += D::t[7] * rho;
+        rho = *lattice.get(iX, iY - 1, iZ - 1).getExternal(densityOffset);
+        rhoContributionInteraction[1] -= D::t[8] * rho;
+        rhoContributionInteraction[2] -= D::t[8] * rho;
+        rho = *lattice.get(iX, iY - 1, iZ + 1).getExternal(densityOffset);
+        rhoContributionInteraction[1] -= D::t[9] * rho;
+        rhoContributionInteraction[2] += D::t[9] * rho;
+
+        rho = *lattice.get(iX + 1, iY, iZ).getExternal(densityOffset);
+        rhoContributionInteraction[0] += D::t[10] * rho;
+        rho = *lattice.get(iX, iY + 1, iZ).getExternal(densityOffset);
+        rhoContributionInteraction[1] += D::t[11] * rho;
+        rho = *lattice.get(iX, iY, iZ + 1).getExternal(densityOffset);
+        rhoContributionInteraction[2] += D::t[12] * rho;
+        rho = *lattice.get(iX + 1, iY + 1, iZ).getExternal(densityOffset);
+        rhoContributionInteraction[0] += D::t[13] * rho;
+        rhoContributionInteraction[1] += D::t[13] * rho;
+        rho = *lattice.get(iX + 1, iY - 1, iZ).getExternal(densityOffset);
+        rhoContributionInteraction[0] += D::t[14] * rho;
+        rhoContributionInteraction[1] -= D::t[14] * rho;
+        rho = *lattice.get(iX + 1, iY, iZ + 1).getExternal(densityOffset);
+        rhoContributionInteraction[0] += D::t[15] * rho;
+        rhoContributionInteraction[2] += D::t[15] * rho;
+        rho = *lattice.get(iX + 1, iY, iZ - 1).getExternal(densityOffset);
+        rhoContributionInteraction[0] += D::t[16] * rho;
+        rhoContributionInteraction[2] -= D::t[16] * rho;
+        rho = *lattice.get(iX, iY + 1, iZ + 1).getExternal(densityOffset);
+        rhoContributionInteraction[1] += D::t[17] * rho;
+        rhoContributionInteraction[2] += D::t[17] * rho;
+        rho = *lattice.get(iX, iY + 1, iZ - 1).getExternal(densityOffset);
+        rhoContributionInteraction[1] += D::t[18] * rho;
+        rhoContributionInteraction[2] -= D::t[18] * rho;
+
+        T solidFraction;
+        plint solidPhaseType;
+        solidFraction = *lattice.get(iX - 1, iY, iZ).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX - 1, iY, iZ).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[0] =
+            -D::t[1] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX, iY - 1, iZ).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX, iY - 1, iZ).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[1] =
+            -D::t[2] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX, iY, iZ - 1).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX, iY, iZ - 1).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[2] =
+            -D::t[3] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX - 1, iY - 1, iZ).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX - 1, iY - 1, iZ).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[0] -=
+            D::t[4] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        rhoContributionAdhesionGads[1] -=
+            D::t[4] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX - 1, iY + 1, iZ).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX - 1, iY + 1, iZ).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[0] -=
+            D::t[5] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        rhoContributionAdhesionGads[1] +=
+            D::t[5] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX - 1, iY, iZ - 1).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX - 1, iY, iZ - 1).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[0] -=
+            D::t[6] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        rhoContributionAdhesionGads[2] -=
+            D::t[6] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX - 1, iY, iZ + 1).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX - 1, iY, iZ + 1).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[0] -=
+            D::t[7] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        rhoContributionAdhesionGads[2] +=
+            D::t[7] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX, iY - 1, iZ - 1).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX, iY - 1, iZ - 1).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[1] -=
+            D::t[8] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        rhoContributionAdhesionGads[2] -=
+            D::t[8] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX, iY - 1, iZ + 1).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX, iY - 1, iZ + 1).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[1] -=
+            D::t[9] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        rhoContributionAdhesionGads[2] +=
+            D::t[9] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+
+        solidFraction = *lattice.get(iX + 1, iY, iZ).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX + 1, iY, iZ).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[0] +=
+            D::t[10] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX, iY + 1, iZ).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX, iY + 1, iZ).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[1] +=
+            D::t[11] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX, iY, iZ + 1).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX, iY, iZ + 1).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[2] +=
+            D::t[12] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX + 1, iY + 1, iZ).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX + 1, iY + 1, iZ).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[0] +=
+            D::t[13] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        rhoContributionAdhesionGads[1] +=
+            D::t[13] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX + 1, iY - 1, iZ).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX + 1, iY - 1, iZ).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[0] +=
+            D::t[14] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        rhoContributionAdhesionGads[1] -=
+            D::t[14] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX + 1, iY, iZ + 1).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX + 1, iY, iZ + 1).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[0] +=
+            D::t[15] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        rhoContributionAdhesionGads[2] +=
+            D::t[15] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX + 1, iY, iZ - 1).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX + 1, iY, iZ - 1).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[0] +=
+            D::t[16] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        rhoContributionAdhesionGads[2] -=
+            D::t[16] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX, iY + 1, iZ + 1).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX, iY + 1, iZ + 1).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[1] +=
+            D::t[17] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        rhoContributionAdhesionGads[2] +=
+            D::t[17] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        solidFraction = *lattice.get(iX, iY + 1, iZ - 1).getExternal(grayscaleSolidFractionOffset);
+        solidPhaseType = (plint)*lattice.get(iX, iY + 1, iZ - 1).getExternal(solidPhaseTypeOffset);
+        rhoContributionAdhesionGads[1] +=
+            D::t[18] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+        rhoContributionAdhesionGads[2] -=
+            D::t[18] * solidFraction * speciesGads[species * numComp + solidPhaseType];
+    }
+};
+
 }  // namespace plb
 
 #endif  // MULTI_PHASE_TEMPLATES_3D_H

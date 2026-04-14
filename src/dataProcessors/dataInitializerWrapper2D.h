@@ -188,6 +188,11 @@ void setExternalScalar(
     BlockLattice2D<T, Descriptor> &lattice, Box2D domain, int whichScalar, T externalScalar);
 
 template <typename T, template <class U> class Descriptor>
+void setExternalScalar(
+    BlockLattice2D<T, Descriptor> &lattice, ScalarField2D<int> &mask, int flag, Box2D domain,
+    int whichScalar, T externalScalar);
+
+template <typename T, template <class U> class Descriptor>
 void setExternalVector(
     BlockLattice2D<T, Descriptor> &lattice, Box2D domain, int vectorStartsAt,
     Array<T, Descriptor<T>::d> externalVector);
@@ -353,6 +358,11 @@ void setExternalScalar(
     MultiBlockLattice2D<T, Descriptor> &lattice, Box2D domain, int whichScalar,
     MultiScalarField2D<T> &field);
 
+template <typename T, template <class U> class Descriptor>
+void setExternalScalar(
+    MultiBlockLattice2D<T, Descriptor> &lattice, MultiScalarField2D<int> &mask, int flag,
+    Box2D domain, int whichScalar, T externalScalar);
+
 template <typename T, template <class U> class Descriptor, class Functional>
 void setGenericExternalScalar(
     MultiBlockLattice2D<T, Descriptor> &lattice, Box2D domain, int whichScalar,
@@ -362,6 +372,11 @@ template <typename T, template <class U> class Descriptor>
 void setExternalVector(
     MultiBlockLattice2D<T, Descriptor> &lattice, Box2D domain, int vectorStartsAt,
     Array<T, Descriptor<T>::d> externalVector);
+
+template <typename T, template <class U> class Descriptor>
+void setExternalVector(
+    MultiBlockLattice2D<T, Descriptor> &lattice, MultiScalarField2D<int> &mask, int flag,
+    Box2D domain, int vectorStartsAt, Array<T, Descriptor<T>::d> externalVector);
 
 template <typename T, template <class U> class Descriptor, int nDim>
 void setExternalVector(

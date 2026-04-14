@@ -88,6 +88,36 @@ private:
     interparticlePotential::PsiFunction<T> *Psi;
 };
 
+/// Grayscale Shan-Chen coupling for multi-component flow with adhesion with or without external
+/// force
+template <typename T, template <typename U> class Descriptor>
+class GrayscaleAdhesionShanChenMultiComponentProcessor2D :
+    public LatticeBoxProcessingFunctional2D<T, Descriptor> {
+public:
+    /// With these constructors, space- and time-dependent values of the
+    ///   relaxation parameters omega and solidFraction are accounted for.
+    GrayscaleAdhesionShanChenMultiComponentProcessor2D(T G_, std::vector<T> const &speciesGads_);
+    GrayscaleAdhesionShanChenMultiComponentProcessor2D(
+        std::vector<std::vector<T> > const &speciesG_, std::vector<T> const &speciesGads_);
+    /// With these constructors, the values of the relaxation parameters omega
+    ///   are taken to be species-dependent, but not space- or time-
+    ///   dependent. Their value is imposed in the constructor.
+    GrayscaleAdhesionShanChenMultiComponentProcessor2D(
+        T G_, std::vector<T> const &speciesGads_, std::vector<T> const &imposedOmega_);
+    GrayscaleAdhesionShanChenMultiComponentProcessor2D(
+        std::vector<std::vector<T> > const &speciesG_, std::vector<T> const &speciesGads_,
+        std::vector<T> const &imposedOmega_);
+    virtual void process(Box2D domain, std::vector<BlockLattice2D<T, Descriptor> *> lattices);
+    virtual GrayscaleAdhesionShanChenMultiComponentProcessor2D<T, Descriptor> *clone() const;
+    virtual void getTypeOfModification(std::vector<modif::ModifT> &modified) const;
+
+private:
+    T G;
+    std::vector<T> speciesG;
+    std::vector<T> speciesGads;
+    std::vector<T> imposedOmega;
+};
+
 }  // namespace plb
 
 #endif  // SHAN_CHEN_LATTICES_2D_H

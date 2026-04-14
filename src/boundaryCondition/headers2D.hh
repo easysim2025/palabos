@@ -44,6 +44,7 @@
 #include "boundaryCondition/inamuroAnalyticalDynamics.hh"
 #include "boundaryCondition/inamuroBoundary2D.hh"
 #include "boundaryCondition/neumannCondition2D.hh"
+#include "boundaryCondition/partialBBdynamics.hh"
 #include "boundaryCondition/regularizedBoundaryDynamics.hh"
 #include "boundaryCondition/regularizedBoundaryDynamics2D.hh"
 #include "boundaryCondition/spongeZones2D.hh"
